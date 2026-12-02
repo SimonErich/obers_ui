@@ -58,4 +58,53 @@ void main() {
     // Still showing the same value — nothing changed.
     expect(find.text('Jan 15, 2026'), findsOneWidget);
   });
+
+  testWidgets('selectableDayPredicate blocks days in the opened calendar', (
+    tester,
+  ) async {
+    final picked = <DateTime?>[];
+    await tester.pumpObers(
+      OiDatePickerField(
+        value: DateTime(2024, 3, 15),
+        // 10 March 2024 is a Sunday.
+        selectableDayPredicate: (day) => day.weekday < DateTime.saturday,
+        onChanged: picked.add,
+      ),
+    );
+    await tester.tap(find.text('Mar 15, 2024'));
+    await tester.pumpAndSettle();
+    expect(find.byType(OiDatePicker), findsOneWidget);
+
+    OiTappable dayTappable(String day) => tester.widget(
+      find
+          .ancestor(of: find.text(day), matching: find.byType(OiTappable))
+          .first,
+    );
+    expect(dayTappable('10').enabled, isFalse);
+    expect(dayTappable('11').enabled, isTrue);
+
+    await tester.tap(find.text('10'), warnIfMissed: false);
+    await tester.pumpAndSettle();
+    expect(picked, isEmpty);
+    expect(find.byType(OiDatePicker), findsOneWidget);
+
+    await tester.tap(find.text('11'));
+    await tester.pumpAndSettle();
+    expect(picked, [DateTime(2024, 3, 11)]);
+    expect(find.byType(OiDatePicker), findsNothing);
+  });
+
+  testWidgets('without selectableDayPredicate every day can be picked', (
+    tester,
+  ) async {
+    final picked = <DateTime?>[];
+    await tester.pumpObers(
+      OiDatePickerField(value: DateTime(2024, 3, 15), onChanged: picked.add),
+    );
+    await tester.tap(find.text('Mar 15, 2024'));
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('10'));
+    await tester.pumpAndSettle();
+    expect(picked, [DateTime(2024, 3, 10)]);
+  });
 }

@@ -13,6 +13,7 @@ from the git history, using the commits that changed `version:` in
 
 ### Added
 
+- `OiDatePicker.selectableDayPredicate`: days it refuses are disabled like days outside `firstDate`/`lastDate`; `OiDatePicker.show` also takes it, along with `disabledDates` and `disabledDaysOfWeek`
 - `OiTappable`: `role` (`OiTappableRole`), `checked`, `mixed`, `toggled`, `selected`, `expanded`, `inMutuallyExclusiveGroup`, `onKeyEvent` and `skipTraversal`, so toggles, tabs and disclosure headers can be built on it
 - `OiCalendar.labels` (`OiCalendarLabels`): the mode names and the week number column header can be translated
 - `OiCalendarUtils.addDays`, `daysBetween` and `fractionalDaysBetween`: day arithmetic on calendar dates that is not thrown off by daylight-saving changes
@@ -79,6 +80,7 @@ from the git history, using the commits that changed `version:` in
 
 ### Fixed
 
+- `OiDatePickerField.selectableDayPredicate` disables the days it refuses in the calendar; it was ignored before
 - Overlays: dialog crash when the overlay host rebuilt on a `MediaQuery` change; the hidden overlay asserting on covered routes; floating content dismissing when its own anchor was pressed; overlay position gap in the two-column layout
 - `OiSegmentedControl` no longer crashes with fewer than two segments
 - `OiSlider` animates without a `setState` per frame, and no longer exposes scroll and tap actions in its semantics
