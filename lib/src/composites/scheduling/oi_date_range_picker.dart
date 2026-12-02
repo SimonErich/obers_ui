@@ -42,6 +42,7 @@ class OiDateRangePicker extends StatefulWidget {
     this.semanticLabel,
     this.disabledDates,
     this.disabledDaysOfWeek,
+    this.selectableDayPredicate,
     this.locale,
     this.firstDayOfWeek,
     this.showTimePicker = false,
@@ -110,6 +111,13 @@ class OiDateRangePicker extends StatefulWidget {
 
   /// Days of the week that cannot be selected (1=Monday, 7=Sunday).
   final Set<int>? disabledDaysOfWeek;
+
+  /// Decides which days can be selected, e.g. to block holidays.
+  ///
+  /// Days for which it returns `false` are disabled like days outside
+  /// [firstDate]/[lastDate]: muted, and neither the start nor the end of a range.
+  /// A range may still span them.
+  final bool Function(DateTime day)? selectableDayPredicate;
 
   /// Locale for month/day names. Defaults to app locale.
   final Locale? locale;
@@ -299,6 +307,7 @@ class _OiDateRangePickerState extends State<OiDateRangePicker> {
                 lastDate: widget.lastDate,
                 disabledDates: widget.disabledDates,
                 disabledDaysOfWeek: widget.disabledDaysOfWeek,
+                selectableDayPredicate: widget.selectableDayPredicate,
                 firstDayOfWeek: widget.firstDayOfWeek,
                 displayMonth: _leftMonth,
                 onDisplayMonthChanged: _onLeftMonthChanged,
@@ -331,6 +340,7 @@ class _OiDateRangePickerState extends State<OiDateRangePicker> {
                 lastDate: widget.lastDate,
                 disabledDates: widget.disabledDates,
                 disabledDaysOfWeek: widget.disabledDaysOfWeek,
+                selectableDayPredicate: widget.selectableDayPredicate,
                 firstDayOfWeek: widget.firstDayOfWeek,
                 displayMonth: _rightMonth,
                 onDisplayMonthChanged: _onRightMonthChanged,
@@ -375,6 +385,7 @@ class _OiDateRangePickerState extends State<OiDateRangePicker> {
           lastDate: widget.lastDate,
           disabledDates: widget.disabledDates,
           disabledDaysOfWeek: widget.disabledDaysOfWeek,
+          selectableDayPredicate: widget.selectableDayPredicate,
           firstDayOfWeek: widget.firstDayOfWeek,
           displayMonth: _leftMonth,
           onDisplayMonthChanged: _onLeftMonthChanged,

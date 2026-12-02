@@ -5,6 +5,7 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:obers_ui/src/components/inputs/oi_date_range_picker_field.dart';
 import 'package:obers_ui/src/components/navigation/oi_date_picker.dart';
 import 'package:obers_ui/src/composites/scheduling/oi_date_range_picker.dart';
+import 'package:obers_ui/src/primitives/interaction/oi_tappable.dart';
 
 import '../../../helpers/pump_app.dart';
 
@@ -213,5 +214,71 @@ void main() {
     final translated = preset.withLabel('Heute');
     expect(translated.label, 'Heute');
     expect(translated.resolve(), preset.resolve());
+  });
+
+  // ── Selectable day predicate ──────────────────────────────────────────────
+
+  // 9 and 10 March 2024 are a Saturday and a Sunday.
+  bool noWeekends(DateTime day) => day.weekday < DateTime.saturday;
+
+  testWidgets('passes selectableDayPredicate to every calendar', (
+    tester,
+  ) async {
+    await tester.pumpObers(
+      OiDateRangePicker(
+        label: 'Range',
+        selectableDayPredicate: noWeekends,
+      ),
+      surfaceSize: const Size(1200, 800),
+    );
+    final calendars = tester.widgetList<OiDatePicker>(
+      find.byType(OiDatePicker),
+    );
+    expect(calendars, hasLength(2));
+    for (final calendar in calendars) {
+      expect(calendar.selectableDayPredicate, equals(noWeekends));
+    }
+  });
+
+  testWidgets('a refused day cannot be an endpoint, but a range may span it', (
+    tester,
+  ) async {
+    DateTime? start;
+    DateTime? end;
+    await tester.pumpObers(
+      SingleChildScrollView(
+        child: OiDateRangePicker(
+          label: 'Range',
+          singleCalendar: true,
+          showPresets: false,
+          startDate: DateTime(2024, 3, 4),
+          endDate: DateTime(2024, 3, 5),
+          selectableDayPredicate: noWeekends,
+          onApply: (s, e) {
+            start = s;
+            end = e;
+          },
+        ),
+      ),
+      surfaceSize: const Size(1200, 1200),
+    );
+    OiTappable dayTappable(String day) => tester.widget(
+      find
+          .ancestor(of: find.text(day), matching: find.byType(OiTappable))
+          .first,
+    );
+    expect(dayTappable('10').enabled, isFalse);
+    expect(dayTappable('11').enabled, isTrue);
+
+    await tester.tap(find.text('8'));
+    await tester.pump();
+    await tester.tap(find.text('10'), warnIfMissed: false);
+    await tester.pump();
+    await tester.tap(find.text('11'));
+    await tester.pump();
+    await tester.tap(find.text('Apply'));
+    await tester.pump();
+    expect(start, DateTime(2024, 3, 8));
+    expect(end, DateTime(2024, 3, 11));
   });
 }

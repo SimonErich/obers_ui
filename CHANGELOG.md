@@ -14,6 +14,7 @@ from the git history, using the commits that changed `version:` in
 ### Added
 
 - `OiDatePicker.selectableDayPredicate`: days it refuses are disabled like days outside `firstDate`/`lastDate`; `OiDatePicker.show` also takes it, along with `disabledDates` and `disabledDaysOfWeek`
+- `OiDateRangePicker.selectableDayPredicate`, and `OiDateRangePickerField.selectableDayPredicate`, `disabledDates` and `disabledDaysOfWeek`: refused days can't be the start or end of a range, but a range may span them
 - `OiTappable`: `role` (`OiTappableRole`), `checked`, `mixed`, `toggled`, `selected`, `expanded`, `inMutuallyExclusiveGroup`, `onKeyEvent` and `skipTraversal`, so toggles, tabs and disclosure headers can be built on it
 - `OiCalendar.labels` (`OiCalendarLabels`): the mode names and the week number column header can be translated
 - `OiCalendarUtils.addDays`, `daysBetween` and `fractionalDaysBetween`: day arithmetic on calendar dates that is not thrown off by daylight-saving changes
