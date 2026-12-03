@@ -1,8 +1,10 @@
 // Tests do not require documentation comments.
 
+import 'package:flutter/widgets.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:obers_ui/src/components/navigation/oi_date_picker.dart';
 import 'package:obers_ui/src/foundation/oi_icons.dart';
+import 'package:obers_ui/src/primitives/interaction/oi_tappable.dart';
 
 import '../../../helpers/pump_app.dart';
 
@@ -82,6 +84,103 @@ void main() {
     await tester.pump();
     expect(rs?.day, 5);
     expect(re?.day, 10);
+  });
+
+  // ── Selectable day predicate ────────────────────────────────────────────────
+
+  // 9 and 10 March 2024 are a Saturday and a Sunday.
+  bool noWeekends(DateTime day) => day.weekday < DateTime.saturday;
+
+  OiTappable dayTappable(WidgetTester tester, String day) => tester.widget(
+    find.ancestor(of: find.text(day), matching: find.byType(OiTappable)).first,
+  );
+
+  testWidgets('selectableDayPredicate disables the days it refuses', (
+    tester,
+  ) async {
+    final asked = <DateTime>[];
+    await tester.pumpObers(
+      OiDatePicker(
+        value: DateTime(2024, 3, 15),
+        selectableDayPredicate: (day) {
+          asked.add(day);
+          return noWeekends(day);
+        },
+      ),
+    );
+    expect(dayTappable(tester, '9').enabled, isFalse);
+    expect(dayTappable(tester, '10').enabled, isFalse);
+    expect(dayTappable(tester, '11').enabled, isTrue);
+    expect(asked, contains(DateTime(2024, 3, 10)));
+  });
+
+  testWidgets('selectableDayPredicate: refused days cannot be picked', (
+    tester,
+  ) async {
+    final picked = <DateTime>[];
+    await tester.pumpObers(
+      OiDatePicker(
+        value: DateTime(2024, 3, 15),
+        selectableDayPredicate: noWeekends,
+        onChanged: picked.add,
+      ),
+    );
+    await tester.tap(find.text('10'), warnIfMissed: false);
+    await tester.pump();
+    expect(picked, isEmpty);
+
+    await tester.tap(find.text('11'));
+    await tester.pump();
+    expect(picked, [DateTime(2024, 3, 11)]);
+  });
+
+  testWidgets('selectableDayPredicate: refused days look like out-of-range '
+      'days', (tester) async {
+    await tester.pumpObers(
+      OiDatePicker(
+        value: DateTime(2024, 3, 15),
+        firstDate: DateTime(2024, 3, 2),
+        selectableDayPredicate: noWeekends,
+      ),
+    );
+    Color? colorOf(String day) =>
+        tester.widget<Text>(find.text(day)).style?.color;
+    expect(colorOf('10'), colorOf('1'));
+    expect(colorOf('10'), isNot(colorOf('11')));
+  });
+
+  testWidgets('without selectableDayPredicate every day is selectable', (
+    tester,
+  ) async {
+    await tester.pumpObers(OiDatePicker(value: DateTime(2024, 3, 15)));
+    for (var day = 1; day <= 31; day++) {
+      expect(dayTappable(tester, '$day').enabled, isTrue, reason: 'day $day');
+    }
+  });
+
+  testWidgets('show passes selectableDayPredicate and disabled days on', (
+    tester,
+  ) async {
+    await tester.pumpObers(
+      Builder(
+        builder: (context) => GestureDetector(
+          onTap: () => OiDatePicker.show(
+            context,
+            initialDate: DateTime(2024, 3, 15),
+            selectableDayPredicate: noWeekends,
+            disabledDates: {DateTime(2024, 3, 12)},
+            disabledDaysOfWeek: {DateTime.wednesday},
+          ),
+          child: const Text('open'),
+        ),
+      ),
+    );
+    await tester.tap(find.text('open'));
+    await tester.pumpAndSettle();
+    expect(dayTappable(tester, '10').enabled, isFalse);
+    expect(dayTappable(tester, '12').enabled, isFalse);
+    expect(dayTappable(tester, '13').enabled, isFalse);
+    expect(dayTappable(tester, '11').enabled, isTrue);
   });
 
   // ── Labels ─────────────────────────────────────────────────────────────────
