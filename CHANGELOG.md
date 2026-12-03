@@ -91,6 +91,7 @@ from the git history, using the commits that changed `version:` in
 - `OiSelect` pins its overlay when the dropdown is wider than the remaining space
 - `OiButton`: icon-only buttons draw the variant's fill; per-state colours from `OiButtonVariantStyle` are honored
 - `OiTouchTarget`: taps and drags that start in the padding reach the child, and the child is centred in the enlarged hit area
+- `OiTouchTarget` reports the minimum touch target as its max intrinsic width and height on touch, so `IntrinsicHeight` (as in `OiGrid`, `OiTimeline`, `OiOrderTracker` and `OiToast`) no longer overflows around buttons and other tappables
 - `OiTable`: focus nodes are disposed, column headers follow their column's `textAlign`
 - `OiGrid` re-measures stretched rows when a child grows
 - `OiWizard` clamps the current step when the number of steps shrinks

@@ -278,6 +278,97 @@ void main() {
     variant: TargetPlatformVariant.only(TargetPlatform.android),
   );
 
+  testWidgets(
+    'OiTouchTarget reports the touch target as its max intrinsic size on touch',
+    (tester) async {
+      await tester.pumpWidget(
+        touchApp(
+          const Center(
+            child: OiTouchTarget(child: SizedBox(width: 24, height: 24)),
+          ),
+        ),
+      );
+
+      final box = tester.renderObject<RenderBox>(find.byType(OiTouchTarget));
+      expect(box.getMaxIntrinsicWidth(double.infinity), 48);
+      expect(box.getMaxIntrinsicHeight(double.infinity), 48);
+    },
+    variant: TargetPlatformVariant.only(TargetPlatform.android),
+  );
+
+  testWidgets(
+    'OiTouchTarget leaves the max intrinsic size alone on pointer',
+    (tester) async {
+      await tester.pumpWidget(
+        pointerApp(
+          const Center(
+            child: OiTouchTarget(child: SizedBox(width: 24, height: 24)),
+          ),
+        ),
+      );
+
+      final box = tester.renderObject<RenderBox>(find.byType(OiTouchTarget));
+      expect(box.getMaxIntrinsicWidth(double.infinity), 24);
+      expect(box.getMaxIntrinsicHeight(double.infinity), 24);
+    },
+    variant: TargetPlatformVariant.only(TargetPlatform.linux),
+  );
+
+  // A card in a row of cards sized by IntrinsicHeight: the card's Column
+  // gets the height the button reports, so a button that reports less than
+  // it lays out at overflows the card.
+  Widget buttonCardRow() => Align(
+    alignment: Alignment.topLeft,
+    child: IntrinsicHeight(
+      child: Row(
+        crossAxisAlignment: CrossAxisAlignment.stretch,
+        children: [
+          Column(
+            key: const Key('card'),
+            mainAxisSize: MainAxisSize.min,
+            children: [
+              const SizedBox(height: 20),
+              OiButton.primary(label: 'Order', onTap: () {}),
+            ],
+          ),
+          Container(key: const Key('neighbour'), width: 10),
+        ],
+      ),
+    ),
+  );
+
+  testWidgets(
+    'an OiButton in an IntrinsicHeight row does not overflow on touch',
+    (tester) async {
+      await tester.pumpWidget(touchApp(buttonCardRow()));
+
+      expect(tester.takeException(), isNull);
+      final button = tester.getSize(find.byType(OiTouchTarget)).height;
+      expect(button, greaterThanOrEqualTo(48));
+      expect(
+        tester.getSize(find.byKey(const Key('neighbour'))).height,
+        20 + button,
+      );
+    },
+    variant: TargetPlatformVariant.only(TargetPlatform.android),
+  );
+
+  testWidgets(
+    'an OiButton in an IntrinsicHeight row keeps its own height on pointer',
+    (tester) async {
+      await tester.pumpWidget(pointerApp(buttonCardRow()));
+
+      expect(tester.takeException(), isNull);
+      final button = tester.getSize(find.byType(OiTouchTarget)).height;
+      expect(button, lessThan(48));
+      expect(
+        tester.getSize(find.byKey(const Key('neighbour'))).height,
+        20 + button,
+      );
+    },
+    variant: TargetPlatformVariant.only(TargetPlatform.linux),
+  );
+
   // ── 9. A tap in the padding reaches a gesture detector inside ──────────────
 
   testWidgets(
