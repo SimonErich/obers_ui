@@ -236,13 +236,15 @@ class OiBarChartPainter extends CustomPainter {
         ),
         textDirection: TextDirection.ltr,
       )..layout(maxWidth: catWidth);
-      labelTp.paint(
-        canvas,
-        Offset(
-          catX + catWidth / 2 - labelTp.width / 2,
-          chartRect.bottom + axisLabelGap,
-        ),
-      );
+      labelTp
+        ..paint(
+          canvas,
+          Offset(
+            catX + catWidth / 2 - labelTp.width / 2,
+            chartRect.bottom + axisLabelGap,
+          ),
+        )
+        ..dispose();
 
       if (stacked) {
         _paintStackedVertical(
@@ -322,13 +324,15 @@ class OiBarChartPainter extends CustomPainter {
           ),
           textDirection: TextDirection.ltr,
         )..layout();
-        valTp.paint(
-          canvas,
-          Offset(
-            x + barW / 2 - valTp.width / 2,
-            y - valTp.height - valueLabelGap,
-          ),
-        );
+        valTp
+          ..paint(
+            canvas,
+            Offset(
+              x + barW / 2 - valTp.width / 2,
+              y - valTp.height - valueLabelGap,
+            ),
+          )
+          ..dispose();
       }
     }
   }
@@ -406,13 +410,15 @@ class OiBarChartPainter extends CustomPainter {
         ),
         textDirection: TextDirection.ltr,
       )..layout();
-      labelTp.paint(
-        canvas,
-        Offset(
-          chartRect.left - labelTp.width - numericLabelGap,
-          catY + catHeight / 2 - labelTp.height / 2,
-        ),
-      );
+      labelTp
+        ..paint(
+          canvas,
+          Offset(
+            chartRect.left - labelTp.width - numericLabelGap,
+            catY + catHeight / 2 - labelTp.height / 2,
+          ),
+        )
+        ..dispose();
 
       if (stacked) {
         var cumulative = 0.0;
@@ -460,13 +466,15 @@ class OiBarChartPainter extends CustomPainter {
               ),
               textDirection: TextDirection.ltr,
             )..layout();
-            valTp.paint(
-              canvas,
-              Offset(
-                chartRect.left + barW + 4,
-                y + barH / 2 - valTp.height / 2,
-              ),
-            );
+            valTp
+              ..paint(
+                canvas,
+                Offset(
+                  chartRect.left + barW + 4,
+                  y + barH / 2 - valTp.height / 2,
+                ),
+              )
+              ..dispose();
           }
         }
       }

@@ -62,7 +62,9 @@ class OiDatePickerLabels {
 /// [rangeEnd] via [onRangeChanged]. Days between the two endpoints are
 /// highlighted. Today's date is marked with an underline dot.
 ///
-/// [firstDate] and [lastDate] constrain the selectable range.
+/// [firstDate] and [lastDate] constrain the selectable range;
+/// [disabledDates], [disabledDaysOfWeek] and [selectableDayPredicate] block
+/// single days within it.
 ///
 /// {@category Components}
 class OiDatePicker extends StatefulWidget {
@@ -84,6 +86,7 @@ class OiDatePicker extends StatefulWidget {
     this.onDisplayMonthChanged,
     this.disabledDates,
     this.disabledDaysOfWeek,
+    this.selectableDayPredicate,
     this.firstDayOfWeek,
     this.headerBuilder,
     this.labels = const OiDatePickerLabels(),
@@ -138,6 +141,13 @@ class OiDatePicker extends StatefulWidget {
   /// Days of the week that cannot be selected (1=Monday, 7=Sunday).
   final Set<int>? disabledDaysOfWeek;
 
+  /// Decides which days can be selected, e.g. to block holidays.
+  ///
+  /// Days for which it returns `false` are disabled like days outside
+  /// [firstDate]/[lastDate]: muted and not selectable. It is called with
+  /// the day at midnight. When `null`, every day in range is selectable.
+  final bool Function(DateTime day)? selectableDayPredicate;
+
   /// First day of the week (1=Monday, 7=Sunday). Defaults to Monday.
   final int? firstDayOfWeek;
 
@@ -168,6 +178,9 @@ class OiDatePicker extends StatefulWidget {
     DateTime? initialDate,
     DateTime? firstDate,
     DateTime? lastDate,
+    Set<DateTime>? disabledDates,
+    Set<int>? disabledDaysOfWeek,
+    bool Function(DateTime day)? selectableDayPredicate,
     String semanticLabel = 'Select date',
     OiDatePickerLabels labels = const OiDatePickerLabels(),
   }) {
@@ -185,6 +198,9 @@ class OiDatePicker extends StatefulWidget {
               value: initialDate,
               firstDate: firstDate,
               lastDate: lastDate,
+              disabledDates: disabledDates,
+              disabledDaysOfWeek: disabledDaysOfWeek,
+              selectableDayPredicate: selectableDayPredicate,
               labels: labels,
               onChanged: close,
             ),
@@ -370,6 +386,8 @@ class _OiDatePickerState extends State<OiDatePicker> {
         widget.disabledDaysOfWeek!.contains(day.weekday)) {
       return true;
     }
+    final predicate = widget.selectableDayPredicate;
+    if (predicate != null && !predicate(day)) return true;
     return false;
   }
 

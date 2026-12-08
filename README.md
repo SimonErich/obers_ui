@@ -42,31 +42,53 @@ Requires Flutter 3.47.0 or newer and Dart 3.11.0 or newer.
 
 One import gives you the whole library:
 
+`OiApp` is the entry point. It installs the theme, the overlay host and the accessibility scopes; no `MaterialApp` is involved.
+
 ```dart
+import 'package:flutter/widgets.dart';
 import 'package:obers_ui/obers_ui.dart';
 
-void main() {
-  runApp(
-    OiApp(
-      theme: OiThemeData.fromBrand(color: Color(0xFF8B6914)),
-      home: OiPage(
-        breakpoint: OiBreakpoint.compact,
+void main() => runApp(
+  OiApp(
+    title: 'My App',
+    theme: OiThemeData.light(),
+    darkTheme: OiThemeData.dark(),
+    themeMode: OiThemeMode.system,
+    home: Builder(
+      builder: (context) => OiPage(
+        breakpoint: context.breakpoint,
         children: [
-          OiLabel.h1('Hello, ObersUI'),
-          OiButton.primary(
-            label: 'Get started',
-            onTap: () {},
-          ),
+          OiLabel.h1('Hello'),
+          OiButton.primary(label: 'Go', onTap: () {}),
         ],
       ),
     ),
-  );
-}
+  ),
+);
 ```
 
-`OiApp` sits at the root and provides the theme, overlays, responsive info, and more. Every widget below it reads colors and spacing from the theme, so your app stays consistent without extra wiring.
+Inside the tree, read design tokens from the context: `context.colors`, `context.textTheme`, `context.spacing`, `context.radius`, `context.animations` and `context.breakpoint`.
 
-## A few conventions
+## Components
+
+The library is layered; each layer builds on the ones above it. The table lists a few entry points per layer, [AI_README.md](AI_README.md) has the full catalog.
+
+| Layer | Examples |
+| ----- | -------- |
+| **Foundation** | `OiApp`, `OiThemeData`, `OiColorScheme`, `OiTextTheme`, `OiSpacingScale`, `OiRadiusScale`, `OiShadowScale`, `OiAnimationConfig`, `OiBreakpointScale`, `OiResponsive<T>` |
+| **Primitives** | `OiLabel`, `OiIcon`, `OiSurface`, `OiDivider`, `OiSpacer`, `OiRow`, `OiColumn`, `OiGrid`, `OiPage`, `OiTappable` |
+| **Components** | `OiButton`, `OiIconButton`, `OiTextInput`, `OiSelect`, `OiCheckbox`, `OiSwitch`, `OiCard`, `OiAvatar`, `OiBadge`, `OiDialog`, `OiSheet`, `OiPopover`, `OiProgress`, `OiSkeletonGroup`, `OiEmptyState` |
+| **Composites** | `OiTable`, `OiCalendar`, `OiGantt`, `OiWizard`, `OiSidebar`, `OiRichEditor`, `OiErrorPage` |
+| **Modules** | `OiAppShell`, `OiAuthPage`, `OiChat`, `OiCheckout`, `OiDashboard`, `OiFileExplorer`, `OiKanban` |
+
+## Packages
+
+The repository contains two opt-in packages that build on `obers_ui`:
+
+| Package | Purpose |
+| ------- | ------- |
+| [`obers_ui_charts`](packages/obers_ui_charts/README.md) | Chart foundation and chart widgets (`OiLineChart`, `OiBarChart`, `OiPieChart`, ...), maps and dashboard modules |
+| [`obers_ui_autoforms`](packages/obers_ui_autoforms/README.md) | Controller-first form handling (`OiAfForm`, `OiAfController`) with field wrappers and validation |
 
 - Every public class uses the `Oi` prefix (`OiButton`, `OiCard`, `OiTable`).
 - Variants come from named constructors (`OiButton.primary()`, `OiBadge.soft()`).

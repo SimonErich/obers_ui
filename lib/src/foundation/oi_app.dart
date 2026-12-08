@@ -144,6 +144,11 @@ class OiApp extends StatefulWidget {
   final int undoStackMaxHistory;
 
   /// The locale for this app.
+  ///
+  /// When set, it also decides the text direction (right-to-left for Arabic,
+  /// Hebrew, Persian, Urdu and related languages). When null, the direction
+  /// follows the locale resolved from the device locales and
+  /// [supportedLocales].
   final Locale? locale;
 
   /// Localization delegates.

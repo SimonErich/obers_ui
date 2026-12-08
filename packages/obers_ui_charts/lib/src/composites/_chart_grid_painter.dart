@@ -128,7 +128,9 @@ abstract final class OiChartGrid {
         ),
         textDirection: TextDirection.ltr,
       )..layout();
-      tp.paint(canvas, Offset(x - tp.width / 2, chartRect.bottom + labelGap));
+      tp
+        ..paint(canvas, Offset(x - tp.width / 2, chartRect.bottom + labelGap))
+        ..dispose();
     }
   }
 
@@ -157,10 +159,12 @@ abstract final class OiChartGrid {
         ),
         textDirection: TextDirection.ltr,
       )..layout();
-      tp.paint(
-        canvas,
-        Offset(chartRect.left - tp.width - labelGap, y - tp.height / 2),
-      );
+      tp
+        ..paint(
+          canvas,
+          Offset(chartRect.left - tp.width - labelGap, y - tp.height / 2),
+        )
+        ..dispose();
     }
   }
 }

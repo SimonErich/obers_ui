@@ -1,3 +1,4 @@
+import 'package:flutter/foundation.dart';
 import 'package:flutter/widgets.dart';
 
 /// Theme overrides for modal sheets.
@@ -64,7 +65,7 @@ class OiSheetThemeData {
           other.inset == inset &&
           other.backgroundColor == backgroundColor &&
           other.barrierColor == barrierColor &&
-          other.shadow == shadow &&
+          listEquals(other.shadow, shadow) &&
           other.headerPadding == headerPadding &&
           other.footerPadding == footerPadding;
 
@@ -74,7 +75,7 @@ class OiSheetThemeData {
     inset,
     backgroundColor,
     barrierColor,
-    shadow,
+    ...?shadow,
     headerPadding,
     footerPadding,
   ]);

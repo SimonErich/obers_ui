@@ -1,3 +1,10 @@
+# Golden tests (alchemist tags every goldenTest with `golden`) run in their own
+# workflow: `flutter test --tags golden`. Everything else runs with
+# `flutter test --exclude-tags golden`.
+#
+# Machine-independent CI goldens live in goldens/ci/ and are committed;
+# platform goldens (goldens/linux|macos|windows/) are host-specific,
+# gitignored, and generated locally with:
+#   flutter test --update-goldens --name 'variant: Linux'
 tags:
   golden:
-    description: "Golden (screenshot) tests. Machine-independent CI goldens live in goldens/ci/ and are committed; platform goldens (goldens/linux|macos|windows/) are host-specific, gitignored, and generated locally with: flutter test --update-goldens --name 'variant: Linux'"

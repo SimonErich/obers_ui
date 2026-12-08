@@ -5,6 +5,10 @@ class _OiAppState extends State<OiApp> {
   late final OiOverlaysService _overlaysService;
   final HeroController _heroController = HeroController();
 
+  /// Built once: a new list (or a new controller) on every build would make
+  /// the navigator swap its observers on each rebuild.
+  late final List<NavigatorObserver> _navigatorObservers = [_heroController];
+
   @override
   void initState() {
     super.initState();
@@ -16,6 +20,7 @@ class _OiAppState extends State<OiApp> {
   @override
   void dispose() {
     _undoStack.dispose();
+    _heroController.dispose();
     super.dispose();
   }
 
@@ -108,7 +113,13 @@ class _OiAppState extends State<OiApp> {
       child: ColoredBox(
         color: themeData.colors.background,
         child: Directionality(
-          textDirection: _resolveTextDirection(widget.locale),
+          // An explicit locale decides the direction. Otherwise follow the
+          // locale WidgetsApp resolved from the device locales and
+          // supportedLocales. The Directionality that Localizations provides
+          // cannot be relied on: DefaultWidgetsLocalizations is always LTR.
+          textDirection: _resolveTextDirection(
+            widget.locale ?? Localizations.maybeLocaleOf(context),
+          ),
           child: OiDensityScope(
             density: _resolveDensity(),
             child: OiA11yScope(
@@ -187,7 +198,7 @@ class _OiAppState extends State<OiApp> {
       supportedLocales: widget.supportedLocales,
       title: widget.title,
       debugShowCheckedModeBanner: widget.debugShowCheckedModeBanner,
-      navigatorObservers: [HeroController()],
+      navigatorObservers: _navigatorObservers,
       pageRouteBuilder: <T>(settings, builder) {
         return PageRouteBuilder<T>(
           settings: settings,

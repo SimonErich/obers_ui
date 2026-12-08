@@ -197,4 +197,16 @@ class OiOklab {
 
   static double _cubeRoot(double value) =>
       value.sign * math.pow(value.abs(), 1 / 3).toDouble();
+
+  @override
+  bool operator ==(Object other) =>
+      identical(this, other) ||
+      other is OiOklab &&
+          other.lightness == lightness &&
+          other.a == a &&
+          other.b == b &&
+          other.alpha == alpha;
+
+  @override
+  int get hashCode => Object.hash(lightness, a, b, alpha);
 }

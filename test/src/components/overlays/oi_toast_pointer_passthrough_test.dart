@@ -5,6 +5,18 @@ import 'package:obers_ui/obers_ui.dart';
 import '../../../helpers/pump_app.dart';
 
 void main() {
+  // These tests tap and drag with touch pointers, which switch the app to touch
+  // mode on the first gesture and grow every control to a 48 dp target. Start
+  // in touch mode so the layout the test measures is the one it taps.
+  setUp(
+    () => OiInputModalityDetector.debugInitialModalityOverride =
+        OiInputModality.touch,
+  );
+  tearDown(
+    () => OiInputModalityDetector.debugInitialModalityOverride =
+        OiInputModality.pointer,
+  );
+
   for (final position in OiToastPosition.values) {
     testWidgets('${position.name} preserves gap, card and scroll pointers', (
       tester,

@@ -66,9 +66,8 @@ class OiDatePickerField extends StatelessWidget {
 
   /// Optional predicate that returns `true` for selectable days.
   ///
-  /// Days for which this returns `false` are visually disabled in the
-  /// calendar. Note: the underlying `OiDatePicker` constrains via
-  /// `firstDate`/`lastDate`; this predicate is reserved for future use.
+  /// Days for which this returns `false` are disabled in the calendar, like
+  /// days outside [minDate]/[maxDate]: muted and not selectable.
   final bool Function(DateTime)? selectableDayPredicate;
 
   /// Optional label rendered above the input frame.
@@ -136,6 +135,7 @@ class OiDatePickerField extends StatelessWidget {
       initialDate: value,
       firstDate: minDate,
       lastDate: maxDate,
+      selectableDayPredicate: selectableDayPredicate,
       semanticLabel: semanticLabel ?? 'Select date',
       labels: pickerLabels,
     );

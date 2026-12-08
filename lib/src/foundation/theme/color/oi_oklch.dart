@@ -66,6 +66,18 @@ class OiOklch {
   ///
   /// See [OiOklab.toSrgbClipped]. Raw [toColor] retains out-of-gamut values.
   Color toSrgbClipped() => toOklab().toSrgbClipped();
+
+  @override
+  bool operator ==(Object other) =>
+      identical(this, other) ||
+      other is OiOklch &&
+          other.lightness == lightness &&
+          other.chroma == chroma &&
+          other.hue == hue &&
+          other.alpha == alpha;
+
+  @override
+  int get hashCode => Object.hash(lightness, chroma, hue, alpha);
 }
 
 /// Polar coordinates of an Oklab value.

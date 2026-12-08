@@ -57,7 +57,10 @@ class OiSwitch extends StatefulWidget {
   /// Optional label rendered to the right of the switch.
   final String? label;
 
-  /// Accessible name when the visible label is omitted, or an override.
+  /// The name screen readers announce for the switch, when it has no visible
+  /// [label] (the surrounding UI shows the text), or to say it differently.
+  ///
+  /// Defaults to [label]. Nothing is drawn for it.
   final String? semanticLabel;
 
   /// Places the visible label before the switch, useful in trailing toolbars.
@@ -174,11 +177,13 @@ class _OiSwitchState extends State<OiSwitch> {
       );
     }
 
+    // One node for screen readers: named, with its on/off state and a tap
+    // action, instead of the unlabelled button the inner [OiTappable] makes.
     return Semantics(
       container: true,
+      label: widget.semanticLabel ?? widget.label,
       toggled: widget.value,
       enabled: widget.enabled,
-      label: widget.semanticLabel ?? widget.label,
       onTap: widget.enabled && widget.onChanged != null
           ? () => widget.onChanged!(!widget.value)
           : null,

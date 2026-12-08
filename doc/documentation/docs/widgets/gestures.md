@@ -55,6 +55,13 @@ OiTappable(
 | `cursor` | `MouseCursor?` | `null` | Cursor on hover. Defaults to a click cursor when enabled. |
 | `clipBorderRadius` | `BorderRadius?` | `null` | Clips the state overlay to a rounded shape. |
 
+It is announced as a button with its enabled state. `semanticLabel` replaces what the
+child announces (use it for icon-only content). `role` and the state parameters
+(`checked`, `mixed`, `toggled`, `selected`, `expanded`, `inMutuallyExclusiveGroup`) turn it
+into a checkbox, radio, switch, tab or disclosure header. `onKeyEvent` adds keys before the
+built-in Enter and Space, and `skipTraversal` takes it out of the Tab order for
+roving-tab-index groups.
+
 !!! tip
     Pressing Enter or Space while focused fires `onTap`, so keyboard users get
     the same behavior as a mouse click for free.

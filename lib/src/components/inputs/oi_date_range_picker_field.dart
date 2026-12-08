@@ -286,6 +286,9 @@ class OiDateRangePickerField extends StatelessWidget {
     this.onCleared,
     this.minDate,
     this.maxDate,
+    this.disabledDates,
+    this.disabledDaysOfWeek,
+    this.selectableDayPredicate,
     this.label,
     this.hint,
     this.error,
@@ -325,6 +328,20 @@ class OiDateRangePickerField extends StatelessWidget {
 
   /// The latest selectable date.
   final DateTime? maxDate;
+
+  /// Specific dates that cannot be the start or end of the range.
+  final Set<DateTime>? disabledDates;
+
+  /// Days of the week that cannot be the start or end of the range
+  /// (1=Monday, 7=Sunday).
+  final Set<int>? disabledDaysOfWeek;
+
+  /// Decides which days can be selected, e.g. to block holidays.
+  ///
+  /// Days for which it returns `false` are disabled like days outside
+  /// [minDate]/[maxDate]: muted, and neither the start nor the end of a range.
+  /// A range may still span them.
+  final bool Function(DateTime day)? selectableDayPredicate;
 
   /// Optional label rendered above the input frame.
   final String? label;
@@ -413,6 +430,9 @@ class OiDateRangePickerField extends StatelessWidget {
         initialEnd: endDate,
         minDate: minDate,
         maxDate: maxDate,
+        disabledDates: disabledDates,
+        disabledDaysOfWeek: disabledDaysOfWeek,
+        selectableDayPredicate: selectableDayPredicate,
         presets: showPresets
             ? (presets ?? OiDateRangePreset.defaults)
             : const [],
@@ -509,6 +529,9 @@ class _DateRangeDialogContent extends StatefulWidget {
     this.initialEnd,
     this.minDate,
     this.maxDate,
+    this.disabledDates,
+    this.disabledDaysOfWeek,
+    this.selectableDayPredicate,
     this.presets = const [],
   });
 
@@ -516,6 +539,9 @@ class _DateRangeDialogContent extends StatefulWidget {
   final DateTime? initialEnd;
   final DateTime? minDate;
   final DateTime? maxDate;
+  final Set<DateTime>? disabledDates;
+  final Set<int>? disabledDaysOfWeek;
+  final bool Function(DateTime day)? selectableDayPredicate;
   final List<OiDateRangePreset> presets;
   final OiDateRangePickerFieldLabels labels;
   final void Function([(DateTime, DateTime)?]) onApply;
@@ -615,6 +641,9 @@ class _DateRangeDialogContentState extends State<_DateRangeDialogContent> {
             rangeEnd: _end,
             firstDate: widget.minDate,
             lastDate: widget.maxDate,
+            disabledDates: widget.disabledDates,
+            disabledDaysOfWeek: widget.disabledDaysOfWeek,
+            selectableDayPredicate: widget.selectableDayPredicate,
             onRangeChanged: _onRangeChanged,
             labels: widget.labels.picker,
           ),

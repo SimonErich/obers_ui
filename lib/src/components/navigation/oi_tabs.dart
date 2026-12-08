@@ -1,5 +1,6 @@
 import 'dart:async';
 
+import 'package:flutter/semantics.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter/widgets.dart';
 import 'package:obers_ui/src/components/display/oi_badge.dart';
@@ -366,11 +367,19 @@ class _OiTabsState extends State<OiTabs>
       );
     }
 
+    void select() {
+      _tabFocusNodes[index].requestFocus();
+      widget.onSelected(index);
+    }
+
+    // For screen readers: a tab, and whether it is the selected one.
     return Semantics(
+      role: SemanticsRole.tab,
       label: tab.semanticLabel,
-      button: true,
       selected: isSelected,
       excludeSemantics: tab.semanticLabel != null,
+      // Excluding the children also drops the gesture's own tap action.
+      onTap: tab.semanticLabel != null ? select : null,
       child: Focus(
         focusNode: _tabFocusNodes[index],
         onKeyEvent: (node, event) {
@@ -382,10 +391,7 @@ class _OiTabsState extends State<OiTabs>
           onEnter: (_) => setState(() => _hoveredTabIndices.add(index)),
           onExit: (_) => setState(() => _hoveredTabIndices.remove(index)),
           child: GestureDetector(
-            onTap: () {
-              _tabFocusNodes[index].requestFocus();
-              widget.onSelected(index);
-            },
+            onTap: select,
             behavior: HitTestBehavior.opaque,
             child: tabContent,
           ),

@@ -48,6 +48,8 @@ class OiTextInput extends StatefulWidget {
     this.counterBuilder,
     this.onTap,
     this.onTapOutside,
+    this.selectAllOnFocus = false,
+    this.contentPadding,
     super.key,
   }) : _isOtp = false,
        _otpLength = 0,
@@ -57,6 +59,9 @@ class OiTextInput extends StatefulWidget {
 
   /// Creates a search-style [OiTextInput] with a leading search icon,
   /// "Search\u2026" placeholder, and [TextInputAction.search].
+  ///
+  /// Pass [placeholder] and [leading] to override the defaults, e.g. for a
+  /// command palette that filters commands rather than searching content.
   const OiTextInput.search({
     this.semanticLabel,
     this.placeholder = 'Search\u2026',
@@ -67,11 +72,13 @@ class OiTextInput extends StatefulWidget {
     this.autofocus = false,
     this.enabled = true,
     this.focusNode,
+    this.leading = const OiIcon.raw(OiIcons.search, size: 18),
     super.key,
-  }) : label = null,
+  }) : selectAllOnFocus = false,
+       contentPadding = null,
+       label = null,
        hint = null,
        error = null,
-       leading = const OiIcon.raw(OiIcons.search, size: 18),
        trailing = null,
        maxLines = 1,
        minLines = null,
@@ -125,7 +132,9 @@ class OiTextInput extends StatefulWidget {
     this.onTap,
     this.onTapOutside,
     super.key,
-  }) : maxLines = 1,
+  }) : selectAllOnFocus = false,
+       contentPadding = null,
+       maxLines = 1,
        minLines = null,
        keyboardType = TextInputType.visiblePassword,
        textInputAction = null,
@@ -176,7 +185,9 @@ class OiTextInput extends StatefulWidget {
     this.onTap,
     this.onTapOutside,
     super.key,
-  }) : keyboardType = TextInputType.multiline,
+  }) : selectAllOnFocus = false,
+       contentPadding = null,
+       keyboardType = TextInputType.multiline,
        textInputAction = TextInputAction.newline,
        obscureText = false,
        _isOtp = false,
@@ -201,7 +212,9 @@ class OiTextInput extends StatefulWidget {
     this.autovalidateMode,
     this.onSaved,
     super.key,
-  }) : _isOtp = true,
+  }) : selectAllOnFocus = false,
+       contentPadding = null,
+       _isOtp = true,
        _otpLength = length,
        _otpOnCompleted = onCompleted,
        _otpObscure = obscure,
@@ -297,6 +310,15 @@ class OiTextInput extends StatefulWidget {
 
   /// Whether to request focus when first inserted into the tree.
   final bool autofocus;
+
+  /// Whether the whole text is selected whenever the field gains focus, so
+  /// typing replaces it. Meant for number and count fields; leave it off for
+  /// normal text fields so the cursor stays where the user clicks.
+  final bool selectAllOnFocus;
+
+  /// Padding between the frame and the text. Defaults to 12 horizontal and
+  /// 8 vertical; pass a smaller value for narrow fields.
+  final EdgeInsetsGeometry? contentPadding;
 
   /// Optional list of input formatters applied to each keystroke.
   final List<TextInputFormatter>? inputFormatters;
@@ -494,9 +516,11 @@ class _OiTextInputState extends State<OiTextInput> {
       leading: widget.leading,
       trailing: effectiveTrailing,
       counter: showCounterWidget ? _buildCounter(context) : null,
-      padding: widget.maxLines == null || widget.maxLines! > 1
-          ? context.components.textInput?.multilineContentPadding
-          : null,
+      padding:
+          widget.contentPadding ??
+          (widget.maxLines == null || widget.maxLines! > 1
+              ? context.components.textInput?.multilineContentPadding
+              : null),
       child: OiRawInput(
         controller: _controller,
         focusNode: _focusNode,
@@ -521,6 +545,7 @@ class _OiTextInputState extends State<OiTextInput> {
         readOnly: widget.readOnly,
         obscureText: effectiveObscure,
         autofocus: widget.autofocus,
+        selectAllOnFocus: widget.selectAllOnFocus,
         inputFormatters: widget.inputFormatters,
       ),
     );

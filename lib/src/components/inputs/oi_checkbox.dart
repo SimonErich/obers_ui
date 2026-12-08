@@ -21,10 +21,10 @@ class OiCheckbox extends StatefulWidget {
     this.onChanged,
     this.label,
     this.labelWidget,
-    this.semanticLabel,
     this.labelStyle,
     this.labelGap,
     this.enabled = true,
+    this.semanticLabel,
     super.key,
   }) : assert(
          labelWidget == null || semanticLabel != null,
@@ -47,9 +47,6 @@ class OiCheckbox extends StatefulWidget {
   /// Rich noninteractive label content. Provide [semanticLabel] for its text.
   final Widget? labelWidget;
 
-  /// Accessible name when the checkbox has no visible label, such as a table.
-  final String? semanticLabel;
-
   /// Optional style override for the label text.
   final TextStyle? labelStyle;
 
@@ -61,6 +58,12 @@ class OiCheckbox extends StatefulWidget {
 
   /// Whether the checkbox responds to taps.
   final bool enabled;
+
+  /// The name screen readers announce, when there is no visible [label] (the
+  /// surrounding UI shows the text), or to say it differently.
+  ///
+  /// Defaults to [label]. Nothing is drawn for it.
+  final String? semanticLabel;
 
   @override
   State<OiCheckbox> createState() => _OiCheckboxState();
@@ -160,7 +163,10 @@ class _OiCheckboxState extends State<OiCheckbox> {
       );
     }
 
+    // One node for screen readers: named, checked, unchecked or mixed, with a
+    // tap action and keyboard focus.
     return Semantics(
+      container: true,
       label: widget.semanticLabel ?? widget.label,
       checked: widget.value == true,
       mixed: widget.value == null,

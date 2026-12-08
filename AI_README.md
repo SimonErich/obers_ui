@@ -108,6 +108,7 @@ OiThemeData.dark()
 // Level 2: Brand it (generates full palette from one color)
 OiThemeData.fromBrand(color: Color(0xFF8B6914))
 OiThemeData.fromBrand(color: Color(0xFF8B6914), brightness: Brightness.dark)
+// colors.textOnPrimary follows the brand colour: dark text on a light brand.
 
 // Level 3: Full control
 OiThemeData.light().copyWith(
@@ -413,11 +414,20 @@ context.isCompact   // bool
 context.isMedium
 context.isExpanded  // etc.
 ```
+The five tier getters are ranges of the active breakpoint's `minWidth` (compact 0–599, medium 600–839, expanded 840–1199, large 1200–1599, extraLarge 1600+), so exactly one is true at any width, also on scales with extra breakpoints such as `OiBreakpointScale.extended()`.
+
+A breakpoint map without a value for the smallest breakpoint (`{OiBreakpoint.medium: 2}.responsive`) resolves smaller breakpoints to the nearest larger value; pass `defaultValue` to choose another base.
 
 ### OiPlatform & OiInputModality
 **Tags:** `platform`, `ios`, `android`, `web`, `desktop`, `touch`, `pointer`
 
 Detects platform (iOS/Android/macOS/Windows/Web) and input modality (touch vs pointer) independently of screen size.
+
+- `OiPlatform.of(context)` — the whole `OiPlatformData`; rebuilds on every change, including each frame of the keyboard animation
+- `OiPlatform.inputModalityOf(context)` / `context.inputModality` — rebuilds only when the modality changes
+- `OiPlatform.platformOf(context)`, `OiPlatform.keyboardHeightOf(context)` — the other aspects
+- Initial modality: touch on Android, iOS and Fuchsia, pointer on desktop, the `hover` media query on web; the first pointer event of the other kind switches it
+- In widget tests `flutter test` reports Android, so apps start in touch mode; set `OiInputModalityDetector.debugInitialModalityOverride = OiInputModality.pointer` in `flutter_test_config.dart` to test desktop layouts
 
 ### OiAccessibility
 **Tags:** `a11y`, `accessibility`, `screen-reader`, `reduced-motion`
@@ -443,6 +453,8 @@ Static utility for optimistic UI updates with undo and automatic rollback.
 - `undoDuration` (Duration, default: 5s) — Undo window
 - `errorMessage` (String?) — Error toast on commit failure
 
+Anything `commit` throws (an `Exception` or an `Error`) rolls back and completes the returned future with `false`. One action can be pending per `OiApp`.
+
 **Use When:** Delete, archive, move, mark-as-read, status changes — any async mutation with undo.
 **Avoid When:** Operations requiring confirmation — use `OiDialog.confirm()`. Irreversible ops.
 **Combine With:** `OiSnackBar`, `OiToast`, `OiListView`, `OiTable`, `OiActionBar`
@@ -452,12 +464,14 @@ Static utility for optimistic UI updates with undo and automatic rollback.
 ### OiUndoStack
 **Tags:** `undo`, `redo`, `history`, `ctrl-z`
 
-Global undo/redo with Ctrl+Z / Ctrl+Shift+Z. Max history configurable via `OiApp.undoStackMaxHistory`.
+Global undo/redo with Ctrl+Z / Ctrl+Shift+Z (also Cmd on macOS, and Ctrl+Y for redo). In a focused text field the keys undo and redo the typing instead. Max history configurable via `OiApp.undoStackMaxHistory`.
 
 ### OiShortcutScope
 **Tags:** `keyboard`, `shortcut`, `hotkey`
 
 Register keyboard shortcuts scoped to a widget subtree.
+
+`OiApp` registers Ctrl/Cmd+Z (`OiUndoIntent`), Ctrl/Cmd+Shift+Z and Ctrl+Y (`OiRedoIntent`), Ctrl/Cmd+K (`OiCommandBarIntent`) and `?` (`OiHelpIntent`). `OiShortcutScope.of(context)` exposes `commandBarActive` and `helpActive` notifiers: listen to them to show your command bar or help overlay, and set them back to `false` when it closes. `?` is typed as usual in text fields.
 
 ### OiTourScope
 **Tags:** `tour`, `onboarding`, `spotlight`, `tutorial`
@@ -471,7 +485,7 @@ Abstract interface for persisting widget state (column widths, sort, filters, la
 
 **Built-in Drivers:**
 - `OiLocalStorageDriver()` — SharedPreferences-based (recommended)
-- `OiInMemoryDriver()` — Memory only (testing)
+- `OiInMemorySettingsDriver()` — Memory only (testing)
 
 **Usage:**
 ```dart
@@ -884,7 +898,7 @@ Double-tap gesture detection.
 **Tags:** `gesture`, `long-press`, `context-menu`, `mobile`
 **Tier:** Primitive
 
-Long-press gesture with optional menu trigger.
+Long-press gesture with optional menu trigger. The menu opens at the press point, is kept inside the screen by `OiFloating`, and uses the theme's surface colour, radius and shadow. A tap outside (or on the child) closes it.
 
 **Combine With:** `OiContextMenu`
 
@@ -959,8 +973,25 @@ Foundation of every interactive element. Manages tap/long-press/double-tap/hover
 - `onFocusChange` (ValueChanged<bool>?)
 - `enabled` (bool, default: true)
 - `focusable` (bool, default: true)
-- `semanticLabel` (String?)
+- `semanticLabel` (String?) — replaces everything the child announces, nested controls included; for a tappable that wraps other controls put the label on a `Semantics` wrapper instead
 - `cursor` (MouseCursor?)
+- `role` (OiTappableRole, default: button) — `button`, `checkbox`, `radio`, `toggle`, `tab`, `menuItem`, `none`
+- `checked`, `mixed`, `toggled`, `selected`, `expanded`, `inMutuallyExclusiveGroup` (bool?) — semantic state, announced only when set
+- `onKeyEvent` (FocusOnKeyEventCallback?) — runs before the built-in Enter/Space activation; return `KeyEventResult.ignored` to let that run (arrows, Home/End, Escape)
+- `skipTraversal` (bool, default: false) — Tab passes over it, focus in code still works (roving tab index)
+
+**Semantics:** One node with the role, the enabled state and, while enabled, the tap / long-press actions. A disabled tappable is announced as disabled and offers no action. An enabled tappable without any callback, label or state announces nothing of its own. The `tab` role needs `selected`; the `menuItem` role needs an ancestor with the menu or menu bar role.
+
+**State:** The child keeps its `State` across press, hover, focus, drag and enable/disable.
+
+```dart
+OiTappable(
+  role: OiTappableRole.checkbox,
+  checked: value,
+  onTap: () => onChanged(!value),
+  child: box,
+)
+```
 
 **Use When:** Making any widget interactive. All higher-tier interactive widgets use this internally.
 **Avoid When:** Standard buttons — use `OiButton`. Standard list items — use `OiListTile`.
@@ -1160,7 +1191,7 @@ Renders widget into a separate overlay layer.
 **Tags:** `visibility`, `show`, `hide`, `conditional`
 **Tier:** Primitive
 
-Conditional widget visibility with optional animation.
+Conditional widget visibility with optional animation. With `maintainState` (default) the hidden child keeps its State but takes no taps, focus or semantics.
 
 **Use When:** Show/hide content based on state. Responsive visibility.
 
@@ -1174,7 +1205,7 @@ Conditional widget visibility with optional animation.
 **Tags:** `scroll`, `infinite`, `pagination`, `load-more`
 **Tier:** Primitive
 
-Detects scroll-to-edge and fires load callback.
+Detects scroll-to-edge and fires load callback. Also loads when the first page does not fill the viewport. `onLoadMore` runs once per arrival at the end, and a load that brings nothing is not retried until the content changes or the user scrolls away and back. The nearest scrollable on `scrollDirection` (default vertical) counts, also inside a scroller on the other axis; scrollables on the other axis are ignored.
 
 **Use When:** Infinite scrolling lists.
 **Combine With:** `OiVirtualList`, `OiListView`
@@ -1199,7 +1230,7 @@ Virtualized scrolling for large lists. Only renders visible items.
 - `itemCount` (int, required)
 - `itemBuilder` (IndexedWidgetBuilder, required)
 - `cacheExtent` (double?)
-- `onRefresh` (Future<void> Function()?)
+- `onRefresh` (Future<void> Function()?) — pull-to-refresh on vertical lists: dragging past the top edge with a finger or stylus calls it once per pull (mouse and trackpad never do), at any density and with clamping or bouncing physics; spinner colour and trigger distance come from `OiRefreshIndicatorThemeData`
 - `controller` (ScrollController?)
 - `scrollDirection` (Axis, default: vertical)
 - `padding` (EdgeInsetsGeometry?)
@@ -2326,6 +2357,9 @@ Searchable dropdown with async option loading, fuzzy match, virtual scroll.
 - `loadMore` (Future<List<T>> Function()?)
 - `moreAvailable` (bool, default: false)
 - `optionBuilder` (Widget Function(T)?) — Custom option rendering
+- `labels` (OiComboBoxLabels, default: English) — Dropdown texts: `searchPlaceholder`, `loading`, `create` (String Function(String query)), `loadMore`. `noResultsLabel`, `recentLabel`, `favoritesLabel` stay flat parameters
+
+Keyboard: the trigger is focusable; Enter, Space or Arrow Down opens the dropdown, the arrow keys follow the on-screen order (recent, favorites, then groups), Enter selects, Escape closes and returns focus to the trigger, Tab / Shift+Tab closes and moves focus to the next / previous field.
 
 **Use When:** Large option lists, async search, user/entity pickers.
 **Avoid When:** Small static lists (<20 options) — use `OiSelect`.
@@ -2691,6 +2725,24 @@ A time input field that displays a formatted time and opens an `OiTimePicker` di
 **Use When:** Time selection in forms, scheduling UIs where the field opens a time picker dialog.
 **Avoid When:** Inline time editing -- use `OiTimeInput`. Combined date+time -- use `OiDateTimeInput`.
 **Combine With:** `OiForm`, `OiTimePicker`, `OiDatePickerField`
+
+---
+
+#### OiClockDial
+**Tags:** `time`, `picker`, `clock`, `dial`, `touch`
+**Tier:** Component
+
+A clock face for picking a time of day with taps: the hour on the outer ring (12 and 1–11) or the inner one (00 and 13–23), then the face turns to minutes; a tap on a minute (steps of five, drag for the exact one) reports the time. A readout above the face shows the time and switches between the two faces when tapped. The pick is marked with the primary fill; the digits use the code face.
+
+**Key Parameters:**
+- `onChanged` (ValueChanged\<OiTimeOfDay\>, required) — Called once a minute is picked
+- `value` (OiTimeOfDay?) — The time to start from (default: 9:00)
+- `labels` (OiClockDialLabels) — Screen reader names of the two faces (`hours`, `minutes`)
+- `size` (double, default: 240) — The face's diameter
+
+**Use When:** Picking a time by touch, inside a popover or a dialog next to a calendar; reminders, alarms.
+**Avoid When:** Typing is quicker (desktop forms) -- use `OiTimeInput`. A field that opens a dialog -- use `OiTimePickerField`.
+**Combine With:** `OiPopover`, `OiDatePicker`, `OiDialog`
 
 ---
 
@@ -4500,7 +4552,7 @@ Multi-step form/workflow with step indicator.
 - `validate` (bool Function(Map)?) — Step validation
 - `onNext` (Future<bool> Function(Map)?) — Async work that must succeed before advancing (e.g. a server check); Next shows busy meanwhile, stays on `false`
 - `nextLabel` (String?) — This step's Next label, e.g. "Connect"
-- `canGoNext` (bool, default: true) — `false` disables Next (shown up front, unlike `validate`) and ignores `goNext()`; rebuild with `true` once the step can go on
+- `nextEnabled` (bool, default: true) — `false` disables Next (shown up front, unlike `validate`) and ignores `goNext()`; rebuild with `true` once the step can go on
 - `optional` (bool, default: false)
 
 **OiWizardContext:** Provides `values`, `currentStep`, `totalSteps`, `busy` (while `onNext` runs), `goNext()`, `goPrevious()`, `goToStep()`, `setValue()`.
@@ -4884,6 +4936,13 @@ A form field that opens an `OiDateRangePicker` and shows the chosen range as tex
 
 Day/week/month event calendar with drag-to-create and drag-to-move.
 
+**Key Parameters:**
+- `events` (List\<OiCalendarEvent\>, required) — Timed events show in every hour cell their time range overlaps; `allDay` events show in the row above the view, for the dates the view covers
+- `mode` (OiCalendarMode, default: month), `initialDate` (DateTime?) — Starting view and date; a new value from the parent is applied
+- `showWeekNumbers` (bool, default: false) — ISO 8601 week of each month row's first day (with a Sunday `firstDayOfWeek` that is the week the Sunday ends)
+- `labels` (OiCalendarLabels) — Mode names (`day`, `week`, `month`) and the week column header (`weekNumberHeader`), English by default
+- `weekdayLabels`, `monthLabels` (List\<String\>) — Day and month names
+
 **Use When:** Event scheduling, appointment booking, content calendar.
 **Avoid When:** Project timelines — use `OiGantt`. Time tracking — use `OiTimeline`.
 
@@ -4894,6 +4953,11 @@ Day/week/month event calendar with drag-to-create and drag-to-move.
 **Tier:** Composite
 
 Gantt chart with horizontal task bars, dependencies, zoom levels.
+
+**Key Parameters:**
+- `tasks` (List\<OiGanttTask\>, required) — `start` is inclusive and `end` exclusive, both with their time of day: 5 Jan 00:00 to 6 Jan 00:00 is one day wide, 09:00 to 17:00 a third of a day. For a task that fills the 5th and the 6th, end on 7 Jan 00:00
+- `viewStart`, `viewEnd` (DateTime?) — Visible range in whole days (default: earliest start to latest end)
+- `zoom` (OiGanttZoom, default: week) — Width of a day column
 
 **Use When:** Project planning, task timelines, resource allocation.
 
@@ -5483,7 +5547,7 @@ User profile page with avatar upload, editable fields, linked accounts (OAuth), 
 
 Full-screen search overlay with recent searches, async suggestions, category filters, and keyboard navigation. Cmd+K style.
 
-**Props:** `label` (a11y, required), `onSearch: Function(String)?`, `onSuggestionTap: Function(OiSearchSuggestion)?`, `onRecentTap: Function(String)?`, `onClearRecents`, `categories: List<OiSearchCategory>?`, `recentSearches: List<String>?`, `placeholder`, `debounce: Duration?`, `maxRecents`, `emptyStateTitle`, `emptyStateDescription`, `maxWidth`
+**Props:** `label` (a11y, required), `onSearch: Function(String)?`, `onSuggestionTap: Function(OiSearchSuggestion)?`, `onRecentTap: Function(String)?`, `onClearRecents`, `categories: List<OiSearchCategory>?`, `recentSearches: List<String>?`, `placeholder`, `debounce: Duration?`, `maxRecents`, `emptyStateTitle`, `emptyStateDescription`, `errorStateTitle`, `errorStateDescription` (shown when `onSearch` throws), `maxWidth`
 
 **Sub-types:** `OiSearchSuggestion` (key, title, subtitle, icon, category), `OiSearchCategory` (key, label, icon)
 
@@ -5896,7 +5960,7 @@ Color manipulation (lighten, darken, HSL conversion).
 ### Calendar Utils (`calendar_utils.dart`)
 **Tags:** `date`, `calendar`, `month`, `week`
 
-Date/calendar calculation helpers.
+Date/calendar calculation helpers. For day arithmetic use `OiCalendarUtils.addDays`, `daysBetween` and `fractionalDaysBetween`: they count calendar dates, where `Duration(days:)` and `difference().inDays` are off by a day around daylight-saving changes.
 
 ### File Utils (`file_utils.dart`)
 **Tags:** `file`, `size`, `extension`, `mime`
@@ -6160,7 +6224,7 @@ Searchable keyword -> widget mapping for quick lookup.
 | `checkbox` | OiCheckbox, OiCheckboxTile |
 | `checkout` | OiCheckout, OiCheckoutData |
 | `clipboard` | OiCopyButton, OiCopyable, OiPasteZone, OiLabel.copyable |
-| `clock` | OiTimePickerField, OiTimePicker |
+| `clock` | OiTimePickerField, OiTimePicker, OiClockDial |
 | `code` | OiCodeBlock, OiLabel.code, OiDiffView |
 | `collapse` | OiAccordion, OiCard(collapsible) |
 | `color` | OiColorInput, OiColorScheme, OiColorSwatch, OiColorPalettePicker, OiOklab, OiOklch, OiColorMix, OiHueInterpolation, OiSemanticColors, OiBrandPalette, OiColorRamp |
@@ -7439,6 +7503,18 @@ addFormValidator(validator)
 | `onChange` | Validate on every change |
 | `onBlurThenChange` | **Default.** Validate on blur first, then on each change |
 | `onInit` | Validate immediately |
+
+### Controller Behavior
+
+- `controller.set(field, value)` and `controller.patch(values)` are programmatic changes: they mark fields dirty but **not** touched. Pass `markTouched: true` to treat them like user edits. `restore(values)` in its default `patchCurrent` mode goes through `patch`, so a restored draft is dirty but untouched.
+- `isValid` only looks at visible + enabled fields; `isDirty` and `isTouched` look at every registered field, hidden and disabled ones included.
+- `rebase(values)` / `restore(values, mode: rebaseInitial)` re-evaluate `visibleWhen` / `enabledWhen` and recompute derived fields, like `reset()`. Two derived values are kept: one given in `values`, and one the user typed over a `stopAfterUserEdit` field.
+- `OiAfForm` applies changed props (`enabled`, `validateMode`, `onSubmit`, …) to the attached controller on rebuild. An unchanged `enabled` prop leaves `controller.disable()` / `enable()` alone; a changed one notifies the controller's listeners after the frame.
+- `submit()` never calls `onSubmit` with a value that was not validated. Fields that change, are reset, rebased, or hidden and shown again while async validators run are validated again before the verdict; `fieldController(f).isValidationCurrent` tells whether a field has a verdict for its current value.
+- Call `controller.dispose()` when the owner goes away. It disposes the field controllers; async validators and a pending submit that finish later are ignored.
+- Async validators: a run overtaken by a newer one (or by the value changing) never applies its result and resolves to the newer outcome, so typing during a slow submit does not fail a valid form.
+- A derived-field cycle or a `dependsOn` naming an unregistered field throws a `StateError` from the controller constructor.
+- `defineFields()` runs inside the base constructor: fields initialised in the declaration or initialiser list are available, fields assigned in the subclass constructor **body** are not.
 
 ### Tags
 

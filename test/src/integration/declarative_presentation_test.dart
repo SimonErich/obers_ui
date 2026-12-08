@@ -322,8 +322,8 @@ void main() {
     expect(label, contains('Budget remaining'));
     expect(label, contains('Default'));
     var children = 0;
-    cardSemantics.visitChildren((_) {
-      children++;
+    cardSemantics.visitChildren((child) {
+      if (!child.isMergedIntoParent) children++;
       return true;
     });
     expect(

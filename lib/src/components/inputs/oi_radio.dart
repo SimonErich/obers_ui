@@ -132,6 +132,7 @@ class _OiRadioOptionTileState<T> extends State<_OiRadioOptionTile<T>> {
       checked: isSelected,
       inMutuallyExclusiveGroup: true,
       enabled: isActive,
+      onTap: isActive ? widget.onTap : null,
       child: OiTappable(
         enabled: isActive,
         disabledOpacity: 1,

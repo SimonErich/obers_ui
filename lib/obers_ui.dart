@@ -90,6 +90,7 @@ export 'src/components/inline_edit/oi_editable_text.dart';
 export 'src/components/inputs/oi_array_input.dart';
 export 'src/components/inputs/oi_checkbox.dart';
 export 'src/components/inputs/oi_choice_scale.dart';
+export 'src/components/inputs/oi_clock_dial.dart';
 export 'src/components/inputs/oi_color_input.dart';
 export 'src/components/inputs/oi_color_palette_picker.dart';
 export 'src/components/inputs/oi_date_input.dart';
@@ -233,6 +234,7 @@ export 'src/composites/onboarding/oi_whats_new.dart';
 
 export 'src/composites/scheduling/oi_calendar.dart';
 export 'src/composites/scheduling/oi_calendar_event_dialog.dart';
+export 'src/composites/scheduling/oi_calendar_labels.dart';
 export 'src/composites/scheduling/oi_date_range_input.dart';
 export 'src/composites/scheduling/oi_date_range_picker.dart';
 export 'src/composites/scheduling/oi_gantt.dart';
@@ -242,6 +244,7 @@ export 'src/composites/scheduling/oi_timeline.dart';
 
 export 'src/composites/search/oi_autocomplete.dart';
 export 'src/composites/search/oi_combo_box.dart';
+export 'src/composites/search/oi_combo_box_labels.dart';
 export 'src/composites/search/oi_command_bar.dart';
 export 'src/composites/search/oi_search.dart';
 export 'src/composites/search/oi_search_trigger.dart';
