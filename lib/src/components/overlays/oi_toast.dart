@@ -68,6 +68,7 @@ class _OiToastQueue {
     required OiToastPosition position,
     required Duration duration,
     required bool pauseOnHover,
+    _OiToastAreaState? area,
     Widget? action,
     VoidCallback? onDismiss,
   }) {
@@ -77,6 +78,7 @@ class _OiToastQueue {
       position: position,
       duration: duration,
       pauseOnHover: pauseOnHover,
+      area: area,
       action: action,
       onDismiss: onDismiss,
     );
@@ -143,6 +145,7 @@ class _OiToastEntry {
     required this.position,
     required this.duration,
     required this.pauseOnHover,
+    this.area,
     this.action,
     this.onDismiss,
   });
@@ -152,6 +155,9 @@ class _OiToastEntry {
   final OiToastPosition position;
   final Duration duration;
   final bool pauseOnHover;
+
+  /// The [OiToastArea] the toast belongs to, or null for the whole screen.
+  final _OiToastAreaState? area;
   final Widget? action;
   final VoidCallback? onDismiss;
 }
@@ -195,18 +201,12 @@ class _OiToastColumn extends StatelessWidget {
         position == OiToastPosition.topCenter ||
         position == OiToastPosition.topRight;
 
-    final alignment = switch (position) {
-      OiToastPosition.topLeft => Alignment.topLeft,
-      OiToastPosition.topCenter => Alignment.topCenter,
-      OiToastPosition.topRight => Alignment.topRight,
-      OiToastPosition.bottomLeft => Alignment.bottomLeft,
-      OiToastPosition.bottomCenter => Alignment.bottomCenter,
-      OiToastPosition.bottomRight => Alignment.bottomRight,
-    };
-
-    final padding = isTop
-        ? const EdgeInsets.only(top: 16, left: 16, right: 16)
-        : const EdgeInsets.only(bottom: 16, left: 16, right: 16);
+    final alignment = _alignmentOf(position);
+    final area = entries.last.area;
+    final margin =
+        (area != null && area.mounted ? area.widget.margin : null) ??
+        context.components.toast?.margin ??
+        const EdgeInsets.all(16);
 
     final crossAlignment = switch (position) {
       OiToastPosition.topLeft ||
@@ -217,36 +217,137 @@ class _OiToastColumn extends StatelessWidget {
       OiToastPosition.bottomRight => CrossAxisAlignment.end,
     };
 
+    final column = Column(
+      mainAxisSize: MainAxisSize.min,
+      crossAxisAlignment: crossAlignment,
+      children: [
+        for (final (index, entry) in entries.indexed) ...[
+          if (index > 0) const SizedBox(height: 8),
+          OiToast(
+            key: ValueKey(entry),
+            label: entry.message,
+            message: entry.message,
+            level: entry.level,
+            position: entry.position,
+            duration: entry.duration,
+            pauseOnHover: entry.pauseOnHover,
+            action: entry.action,
+            onDismiss: () {
+              entry.onDismiss?.call();
+              onEntryDismissed(entry);
+            },
+          ),
+        ],
+      ],
+    );
+
+    // In an area, the column hangs off the area's box: its edge sits the
+    // margin inside the area's matching edge.
+    if (area != null && area.mounted) {
+      final inset = Offset(
+        alignment.x < 0
+            ? margin.left
+            : alignment.x > 0
+            ? -margin.right
+            : 0,
+        isTop ? margin.top : -margin.bottom,
+      );
+      return Align(
+        alignment: Alignment.topLeft,
+        child: CompositedTransformFollower(
+          link: area.link,
+          showWhenUnlinked: false,
+          targetAnchor: alignment,
+          followerAnchor: alignment,
+          offset: inset,
+          child: column,
+        ),
+      );
+    }
+
     return Align(
       alignment: alignment,
       child: Padding(
-        padding: padding,
-        child: Column(
-          mainAxisSize: MainAxisSize.min,
-          crossAxisAlignment: crossAlignment,
-          children: [
-            for (final entry in entries) ...[
-              OiToast(
-                key: ValueKey(entry),
-                label: entry.message,
-                message: entry.message,
-                level: entry.level,
-                position: entry.position,
-                duration: entry.duration,
-                pauseOnHover: entry.pauseOnHover,
-                action: entry.action,
-                onDismiss: () {
-                  entry.onDismiss?.call();
-                  onEntryDismissed(entry);
-                },
-              ),
-              const SizedBox(height: 8),
-            ],
-          ],
-        ),
+        padding: isTop ? margin.copyWith(bottom: 0) : margin.copyWith(top: 0),
+        child: column,
       ),
     );
   }
+}
+
+Alignment _alignmentOf(OiToastPosition position) => switch (position) {
+  OiToastPosition.topLeft => Alignment.topLeft,
+  OiToastPosition.topCenter => Alignment.topCenter,
+  OiToastPosition.topRight => Alignment.topRight,
+  OiToastPosition.bottomLeft => Alignment.bottomLeft,
+  OiToastPosition.bottomCenter => Alignment.bottomCenter,
+  OiToastPosition.bottomRight => Alignment.bottomRight,
+};
+
+/// Where the toasts shown from a screen appear: over this widget's box
+/// instead of the whole window, e.g. a panel whose toasts should sit above
+/// its own bottom bar.
+///
+/// [OiToast.show] uses the nearest area around the context it is given, or
+/// else the first one inside it — so a screen that wraps one of its panels
+/// in an area shows its toasts there. The position and margin still come
+/// from the call and the toast theme.
+///
+/// {@category Components}
+class OiToastArea extends StatefulWidget {
+  /// Creates an area around [child].
+  const OiToastArea({required this.child, this.margin, super.key});
+
+  /// The box the toasts are placed in.
+  final Widget child;
+
+  /// The space between the toasts and the area's edges, in place of the
+  /// toast theme's margin — e.g. to clear a bar along the bottom.
+  final EdgeInsets? margin;
+
+  /// The area around [context], else the first one inside it, or null.
+  static _OiToastAreaState? _find(BuildContext context) {
+    final around = context.getInheritedWidgetOfExactType<_OiToastAreaScope>();
+    if (around != null) return around.area;
+    _OiToastAreaState? inside;
+    void visit(Element element) {
+      if (inside != null) return;
+      final widget = element.widget;
+      if (widget is _OiToastAreaScope) {
+        inside = widget.area;
+        return;
+      }
+      element.visitChildElements(visit);
+    }
+
+    if (context is Element && context.mounted) {
+      context.visitChildElements(visit);
+    }
+    return inside;
+  }
+
+  @override
+  State<OiToastArea> createState() => _OiToastAreaState();
+}
+
+class _OiToastAreaState extends State<OiToastArea> {
+  final link = LayerLink();
+
+  @override
+  Widget build(BuildContext context) => _OiToastAreaScope(
+    area: this,
+    child: CompositedTransformTarget(link: link, child: widget.child),
+  );
+}
+
+class _OiToastAreaScope extends InheritedWidget {
+  const _OiToastAreaScope({required this.area, required super.child});
+
+  final _OiToastAreaState area;
+
+  @override
+  bool updateShouldNotify(_OiToastAreaScope oldWidget) =>
+      area != oldWidget.area;
 }
 
 /// A transient notification banner that auto-dismisses after [duration].
@@ -266,8 +367,8 @@ class OiToast extends StatefulWidget {
     required this.label,
     required this.message,
     this.level = OiToastLevel.info,
-    this.position = OiToastPosition.bottomRight,
-    this.duration = const Duration(seconds: 4),
+    this.position,
+    this.duration,
     this.pauseOnHover = true,
     this.action,
     this.onDismiss,
@@ -283,11 +384,13 @@ class OiToast extends StatefulWidget {
   /// The severity level that controls the accent color and icon.
   final OiToastLevel level;
 
-  /// Where on screen the toast appears. Defaults to [OiToastPosition.bottomRight].
-  final OiToastPosition position;
+  /// Where on screen the toast appears. Defaults to the toast theme's
+  /// position, else [OiToastPosition.bottomRight].
+  final OiToastPosition? position;
 
-  /// How long the toast remains visible before auto-dismissing.
-  final Duration duration;
+  /// How long the toast remains visible before auto-dismissing. Defaults to
+  /// the toast theme's duration, else four seconds.
+  final Duration? duration;
 
   /// Whether hovering over the toast pauses the auto-dismiss timer.
   final bool pauseOnHover;
@@ -301,25 +404,29 @@ class OiToast extends StatefulWidget {
 
   /// Shows a toast notification above the current widget tree.
   ///
-  /// Multiple toasts are stacked vertically instead of overlapping.
+  /// Multiple toasts are stacked vertically instead of overlapping. Inside
+  /// (or above) an [OiToastArea] they appear over that area.
+  /// [position] and [duration] default to the toast theme's.
   /// Returns an [OiOverlayHandle] for early dismissal.
   static OiOverlayHandle show(
     BuildContext context, {
     required String message,
     OiToastLevel level = OiToastLevel.info,
-    OiToastPosition position = OiToastPosition.bottomRight,
-    Duration duration = const Duration(seconds: 4),
+    OiToastPosition? position,
+    Duration? duration,
     bool pauseOnHover = true,
     Widget? action,
     VoidCallback? onDismiss,
   }) {
+    final theme = context.components.toast;
     return _OiToastQueue._shared.addToast(
       context,
       message: message,
       level: level,
-      position: position,
-      duration: duration,
+      position: position ?? theme?.position ?? OiToastPosition.bottomRight,
+      duration: duration ?? theme?.duration ?? const Duration(seconds: 4),
       pauseOnHover: pauseOnHover,
+      area: OiToastArea._find(context),
       action: action,
       onDismiss: onDismiss,
     );
@@ -331,7 +438,7 @@ class OiToast extends StatefulWidget {
 
 class _OiToastState extends State<OiToast> with SingleTickerProviderStateMixin {
   late AnimationController _controller;
-  late Animation<double> _opacity;
+  late CurvedAnimation _opacity;
   Timer? _timer;
   bool _hovered = false;
   bool _animationStarted = false;
@@ -343,8 +450,13 @@ class _OiToastState extends State<OiToast> with SingleTickerProviderStateMixin {
     super.initState();
     _controller = AnimationController(vsync: this);
     _opacity = CurvedAnimation(parent: _controller, curve: Curves.easeOut);
-    _scheduleTimer();
   }
+
+  /// How long the toast stays: its own duration, else the theme's.
+  Duration get _duration =>
+      widget.duration ??
+      context.components.toast?.duration ??
+      const Duration(seconds: 4);
 
   @override
   void didChangeDependencies() {
@@ -352,16 +464,21 @@ class _OiToastState extends State<OiToast> with SingleTickerProviderStateMixin {
     final reduced =
         context.animations.reducedMotion ||
         MediaQuery.disableAnimationsOf(context);
-    _controller.duration = reduced ? Duration.zero : _animDuration;
+    final theme = context.components.toast;
+    _controller.duration = reduced
+        ? Duration.zero
+        : theme?.enterDuration ?? _animDuration;
+    _opacity.curve = theme?.enterCurve ?? Curves.easeOut;
     if (!_animationStarted) {
       _animationStarted = true;
+      _scheduleTimer();
       unawaited(_controller.forward());
     }
   }
 
   void _scheduleTimer() {
     _timer?.cancel();
-    _timer = Timer(widget.duration, _dismiss);
+    _timer = Timer(_duration, _dismiss);
   }
 
   void _pauseTimer() {
@@ -384,6 +501,7 @@ class _OiToastState extends State<OiToast> with SingleTickerProviderStateMixin {
   @override
   void dispose() {
     _timer?.cancel();
+    _opacity.dispose();
     _controller.dispose();
     super.dispose();
   }
@@ -450,49 +568,61 @@ class _OiToastState extends State<OiToast> with SingleTickerProviderStateMixin {
           ),
         ];
 
+    final borderColor = tt?.borderColor ?? colors.border;
+    final badge =
+        tt?.iconBuilder?.call(context, widget.level) ??
+        Text(
+          _icon(),
+          style: TextStyle(
+            color: accent,
+            fontSize: effectiveIconSize,
+            fontWeight: FontWeight.w700,
+          ),
+        );
+
     Widget toast = Semantics(
       label: widget.label,
       liveRegion: true,
       explicitChildNodes: true,
       child: Container(
-        constraints: const BoxConstraints(minWidth: 240, maxWidth: 400),
+        constraints: BoxConstraints(
+          minWidth: tt?.minWidth ?? 240,
+          maxWidth: tt?.maxWidth ?? 400,
+        ),
         decoration: BoxDecoration(
           color: effectiveBgColor,
           borderRadius: effectiveBorderRadius,
-          border: Border.all(color: colors.border),
+          border: borderColor.a == 0 ? null : Border.all(color: borderColor),
           boxShadow: effectiveShadow,
         ),
         child: ClipRRect(
           borderRadius: effectiveBorderRadius,
           child: IntrinsicHeight(
             child: Row(
+              mainAxisSize: MainAxisSize.min,
               crossAxisAlignment: CrossAxisAlignment.stretch,
               children: [
                 // Colored left-border accent strip.
-                Container(width: 4, color: accent),
-                Expanded(
+                if (tt?.accentStrip ?? true) Container(width: 4, color: accent),
+                Flexible(
                   child: Padding(
                     padding: effectivePadding,
                     child: Row(
+                      mainAxisSize: MainAxisSize.min,
                       children: [
                         Semantics(
                           label: _iconSemanticLabel(),
                           container: true,
                           excludeSemantics: true,
-                          child: Text(
-                            _icon(),
-                            style: TextStyle(
-                              color: accent,
-                              fontSize: effectiveIconSize,
-                              fontWeight: FontWeight.w700,
-                            ),
-                          ),
+                          child: badge,
                         ),
                         SizedBox(width: effectiveGap),
-                        Expanded(
+                        Flexible(
                           child: Text(
                             widget.message,
-                            style: textTheme.small.copyWith(color: colors.text),
+                            style: textTheme.small
+                                .copyWith(color: colors.text)
+                                .merge(tt?.textStyle),
                           ),
                         ),
                         if (widget.action != null) ...[
@@ -531,10 +661,20 @@ class _OiToastState extends State<OiToast> with SingleTickerProviderStateMixin {
       child: toast,
     );
 
+    final enter = tt?.enterOffset ?? Offset.zero;
     return FadeTransition(
       opacity: _opacity,
       alwaysIncludeSemantics: true,
-      child: toast,
+      child: enter == Offset.zero
+          ? toast
+          : AnimatedBuilder(
+              animation: _opacity,
+              builder: (context, child) => Transform.translate(
+                offset: enter * (1 - _opacity.value),
+                child: child,
+              ),
+              child: toast,
+            ),
     );
   }
 }

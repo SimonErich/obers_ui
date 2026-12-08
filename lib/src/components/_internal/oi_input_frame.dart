@@ -6,7 +6,7 @@ import 'package:obers_ui/src/foundation/theme/oi_decoration_theme.dart';
 import 'package:obers_ui/src/foundation/theme/oi_theme.dart';
 import 'package:obers_ui/src/primitives/display/oi_label.dart';
 
-class OiInputFrame extends StatelessWidget {
+class OiInputFrame extends StatefulWidget {
   const OiInputFrame({
     required this.child,
     this.label,
@@ -44,6 +44,27 @@ class OiInputFrame extends StatelessWidget {
   /// Optional counter widget rendered below the input (e.g. "3/50").
   final Widget? counter;
 
+  @override
+  State<OiInputFrame> createState() => _OiInputFrameState();
+}
+
+class _OiInputFrameState extends State<OiInputFrame> {
+  var _hovered = false;
+
+  Widget get child => widget.child;
+  String? get label => widget.label;
+  String? get hint => widget.hint;
+  String? get error => widget.error;
+  bool get focused => widget.focused;
+  bool get enabled => widget.enabled;
+  bool get readOnly => widget.readOnly;
+  Widget? get leading => widget.leading;
+  Widget? get trailing => widget.trailing;
+  EdgeInsetsGeometry? get padding => widget.padding;
+  double get leadingGap => widget.leadingGap;
+  double get trailingGap => widget.trailingGap;
+  Widget? get counter => widget.counter;
+
   OiBorderStyle _resolveBorder(BuildContext context) {
     final dec = context.decoration;
     if (error != null && error!.isNotEmpty) {
@@ -62,7 +83,28 @@ class OiInputFrame extends StatelessWidget {
     final ti = context.components.textInput;
     final anim = context.animations;
     final effectivePadding =
-        padding ?? const EdgeInsets.symmetric(horizontal: 12, vertical: 8);
+        padding ??
+        ti?.contentPadding ??
+        const EdgeInsets.symmetric(horizontal: 12, vertical: 8);
+    // The text-input theme speaks for text inputs; the decoration theme is
+    // the fallback for every bordered element. Focus beats hover, an error
+    // beats both.
+    final hasError = error != null && error!.isNotEmpty;
+    final hovered = _hovered && enabled && !readOnly;
+    final borderColor = hasError
+        ? (ti?.validationErrorColor ?? border.color)
+        : focused
+        ? (ti?.focusBorderColor ?? border.color)
+        : hovered
+        ? (ti?.hoverBorderColor ?? ti?.borderColor ?? border.color)
+        : (ti?.borderColor ?? border.color);
+    final borderWidth = hasError
+        ? border.width
+        : focused
+        ? (ti?.focusBorderWidth ?? border.width)
+        : hovered
+        ? (ti?.hoverBorderWidth ?? ti?.borderWidth ?? border.width)
+        : (ti?.borderWidth ?? border.width);
 
     final row = Row(
       children: [
@@ -82,15 +124,16 @@ class OiInputFrame extends StatelessWidget {
       bgColor = ti?.backgroundColor ?? colors.surface;
     }
 
-    final resolvedRadius = border.borderRadius ?? BorderRadius.circular(8);
+    final resolvedRadius =
+        ti?.borderRadius ?? border.borderRadius ?? BorderRadius.circular(8);
 
     // RepaintBoundary isolates the implicit focus/error border+background
     // animation to this field's own layer, so it doesn't invalidate and
     // repaint sibling fields across the rest of the form.
     final surfaceWidget = RepaintBoundary(
       child: _AnimatedInputSurface(
-        borderColor: border.color,
-        borderWidth: border.width,
+        borderColor: borderColor,
+        borderWidth: borderWidth,
         borderRadius: resolvedRadius,
         backgroundColor: bgColor,
         duration: anim.fast,
@@ -100,13 +143,25 @@ class OiInputFrame extends StatelessWidget {
       ),
     );
 
-    Widget frame = surfaceWidget;
+    // The theme's height is a floor: a single-line field is that tall with
+    // its content centred, a multi-line one still grows.
+    Widget frame = ti?.height == null
+        ? surfaceWidget
+        : ConstrainedBox(
+            constraints: BoxConstraints(minHeight: ti!.height!),
+            child: surfaceWidget,
+          );
 
     if (!enabled) {
       frame = Opacity(opacity: 0.6, child: frame);
     }
 
-    final hasError = error != null && error!.isNotEmpty;
+    // Hover only changes the border, so the region wraps the field alone.
+    frame = MouseRegion(
+      onEnter: (_) => setState(() => _hovered = true),
+      onExit: (_) => setState(() => _hovered = false),
+      child: frame,
+    );
 
     return Column(
       mainAxisSize: MainAxisSize.min,

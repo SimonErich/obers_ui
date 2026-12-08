@@ -15,6 +15,10 @@ class OiTextInputThemeData {
     this.contentPadding,
     this.borderColor,
     this.focusBorderColor,
+    this.hoverBorderColor,
+    this.borderWidth,
+    this.hoverBorderWidth,
+    this.focusBorderWidth,
     this.validationErrorColor,
     this.errorAnimationDuration,
     this.otp,
@@ -36,6 +40,21 @@ class OiTextInputThemeData {
 
   /// The color of the input border when the field has keyboard focus.
   final Color? focusBorderColor;
+
+  /// The color of the input border while the pointer is over the field;
+  /// [borderColor] when null.
+  final Color? hoverBorderColor;
+
+  /// The width of the border at rest; the decoration theme's when null.
+  final double? borderWidth;
+
+  /// The width of the border while the pointer is over the field;
+  /// [borderWidth] when null.
+  final double? hoverBorderWidth;
+
+  /// The width of the border while the field has focus; the decoration
+  /// theme's focus border width when null.
+  final double? focusBorderWidth;
 
   /// Border color when validation fails.
   ///
@@ -69,6 +88,10 @@ class OiTextInputThemeData {
     EdgeInsets? contentPadding,
     Color? borderColor,
     Color? focusBorderColor,
+    Color? hoverBorderColor,
+    double? borderWidth,
+    double? hoverBorderWidth,
+    double? focusBorderWidth,
     Color? validationErrorColor,
     Duration? errorAnimationDuration,
     OiOtpThemeData? otp,
@@ -83,6 +106,10 @@ class OiTextInputThemeData {
       contentPadding: contentPadding ?? this.contentPadding,
       borderColor: borderColor ?? this.borderColor,
       focusBorderColor: focusBorderColor ?? this.focusBorderColor,
+      hoverBorderColor: hoverBorderColor ?? this.hoverBorderColor,
+      borderWidth: borderWidth ?? this.borderWidth,
+      hoverBorderWidth: hoverBorderWidth ?? this.hoverBorderWidth,
+      focusBorderWidth: focusBorderWidth ?? this.focusBorderWidth,
       validationErrorColor: validationErrorColor ?? this.validationErrorColor,
       errorAnimationDuration:
           errorAnimationDuration ?? this.errorAnimationDuration,
@@ -104,6 +131,10 @@ class OiTextInputThemeData {
         other.contentPadding == contentPadding &&
         other.borderColor == borderColor &&
         other.focusBorderColor == focusBorderColor &&
+        other.hoverBorderColor == hoverBorderColor &&
+        other.borderWidth == borderWidth &&
+        other.hoverBorderWidth == hoverBorderWidth &&
+        other.focusBorderWidth == focusBorderWidth &&
         other.validationErrorColor == validationErrorColor &&
         other.errorAnimationDuration == errorAnimationDuration &&
         other.otp == otp &&
@@ -115,11 +146,15 @@ class OiTextInputThemeData {
   }
 
   @override
-  int get hashCode => Object.hash(
+  int get hashCode => Object.hashAll([
     borderRadius,
     contentPadding,
     borderColor,
     focusBorderColor,
+    hoverBorderColor,
+    borderWidth,
+    hoverBorderWidth,
+    focusBorderWidth,
     validationErrorColor,
     errorAnimationDuration,
     otp,
@@ -128,5 +163,5 @@ class OiTextInputThemeData {
     backgroundColor,
     focusBackgroundColor,
     disabledBackgroundColor,
-  );
+  ]);
 }

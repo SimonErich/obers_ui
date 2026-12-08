@@ -120,4 +120,26 @@ void main() {
       isFalse,
     );
   });
+
+  testWidgets('a step curve blinks the child on and off', (tester) async {
+    await tester.pumpObers(
+      const OiPulse(
+        minOpacity: 0,
+        duration: Duration(milliseconds: 500),
+        curve: Threshold(0.5),
+        child: Text('caret'),
+      ),
+    );
+    double opacity() => tester
+        .widget<Opacity>(
+          find.ancestor(of: find.text('caret'), matching: find.byType(Opacity)),
+        )
+        .opacity;
+
+    expect(opacity(), 0);
+    await tester.pump(const Duration(milliseconds: 300));
+    expect(opacity(), 1);
+    await tester.pump(const Duration(milliseconds: 500));
+    expect(opacity(), 0);
+  });
 }

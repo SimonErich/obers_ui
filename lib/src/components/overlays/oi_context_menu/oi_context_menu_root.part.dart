@@ -5,9 +5,21 @@ class _ContextMenuRoot extends StatefulWidget {
     required this.position,
     required this.items,
     required this.onClose,
+    this.anchor,
+    this.alignEnd = false,
+    this.minWidth,
   });
 
   final Offset position;
+
+  /// The trigger of an anchored menu, in global coordinates.
+  final Rect? anchor;
+
+  /// Whether an anchored menu lines up with the trigger's right edge.
+  final bool alignEnd;
+
+  /// The narrowest the panel may be, overriding the theme's minimum.
+  final double? minWidth;
   final List<OiMenuItem> items;
   final VoidCallback onClose;
 
@@ -60,6 +72,12 @@ class _ContextMenuRootState extends State<_ContextMenuRoot>
 
   Alignment _scaleAlignment(BuildContext context) {
     final screen = MediaQuery.sizeOf(context);
+    final anchor = widget.anchor;
+    if (anchor != null) {
+      const estimate = 200.0;
+      final below = anchor.bottom + estimate <= screen.height - 8;
+      return Alignment(widget.alignEnd ? 1 : -1, below ? -1 : 1);
+    }
     const padding = 8.0;
     const estimate = 200.0;
 
@@ -74,16 +92,27 @@ class _ContextMenuRootState extends State<_ContextMenuRoot>
   @override
   Widget build(BuildContext context) {
     return CustomSingleChildLayout(
-      delegate: _CursorPositionDelegate(
-        cursorPosition: widget.position,
-        screenPadding: const EdgeInsets.all(8),
-      ),
+      delegate: widget.anchor == null
+          ? _CursorPositionDelegate(
+              cursorPosition: widget.position,
+              screenPadding: const EdgeInsets.all(8),
+            )
+          : _AnchorPositionDelegate(
+              anchor: widget.anchor!,
+              alignEnd: widget.alignEnd,
+              gap: 6,
+              screenPadding: const EdgeInsets.all(8),
+            ),
       child: FadeTransition(
         opacity: _fadeAnimation,
         child: ScaleTransition(
           scale: _scaleAnimation,
           alignment: _scaleAlignment(context),
-          child: _MenuPanel(items: widget.items, onClose: widget.onClose),
+          child: _MenuPanel(
+            items: widget.items,
+            onClose: widget.onClose,
+            minWidth: widget.minWidth,
+          ),
         ),
       ),
     );

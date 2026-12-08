@@ -50,23 +50,71 @@ part 'oi_context_menu/oi_context_menu_root.part.dart';
 /// )
 /// ```
 ///
+/// For a dropdown — a "Sort", "⋯" or "Download" button — use
+/// [OiContextMenu.anchored]: the menu opens under its trigger instead of at
+/// the pointer, the trigger opens it from the keyboard too, and a second click
+/// on the trigger closes it.
+///
 /// {@category Components}
 class OiContextMenu extends StatefulWidget {
   /// Creates an [OiContextMenu].
   const OiContextMenu({
     required this.label,
-    required this.child,
+    required Widget this.child,
     required this.items,
     this.enabled = true,
     this.openOnTap = false,
     super.key,
-  });
+  }) : builder = null,
+       alignment = OiMenuAlignment.start,
+       matchTriggerWidth = false;
+
+  /// Creates a dropdown menu anchored to the trigger [builder] returns.
+  ///
+  /// [builder] receives an [OiMenuTrigger]: wire its `open` to the trigger's
+  /// own tap handler — so a click, Enter and Space all open the menu, and the
+  /// trigger keeps its own hover and focus states — and read `expanded` to
+  /// style the trigger or announce it. The menu appears under the trigger, aligned
+  /// to its [alignment] edge, and flips above it when there is no room
+  /// below. Focus returns to the trigger when the menu closes. With
+  /// [matchTriggerWidth] it is at least as wide as the trigger, as a select
+  /// field's list is.
+  ///
+  /// ```dart
+  /// OiContextMenu.anchored(
+  ///   label: 'Sort',
+  ///   items: [OiMenuItem(label: 'Newest', onTap: _newest)],
+  ///   builder: (context, menu) =>
+  ///       OiButton.secondary(label: 'Newest', onTap: menu.open),
+  /// )
+  /// ```
+  const OiContextMenu.anchored({
+    required this.label,
+    required this.items,
+    required OiMenuTriggerBuilder this.builder,
+    this.enabled = true,
+    this.alignment = OiMenuAlignment.start,
+    this.matchTriggerWidth = false,
+    super.key,
+  }) : child = null,
+       openOnTap = false;
 
   /// The accessible label describing this context menu for screen readers.
   final String label;
 
-  /// The widget that triggers the context menu.
-  final Widget child;
+  /// The widget that triggers the context menu; null for
+  /// [OiContextMenu.anchored], which builds its trigger with [builder].
+  final Widget? child;
+
+  /// Builds the trigger of an anchored menu.
+  final OiMenuTriggerBuilder? builder;
+
+  /// Which edge of the trigger an anchored menu lines up with.
+  final OiMenuAlignment alignment;
+
+  /// Whether an anchored menu is at least as wide as its trigger — for a
+  /// select field, whose options should line up under the whole field.
+  final bool matchTriggerWidth;
 
   /// The menu items to display.
   final List<OiMenuItem> items;
@@ -85,9 +133,49 @@ class OiContextMenu extends StatefulWidget {
   State<OiContextMenu> createState() => _OiContextMenuState();
 }
 
+/// Builds the trigger of an [OiContextMenu.anchored].
+typedef OiMenuTriggerBuilder =
+    Widget Function(BuildContext context, OiMenuTrigger menu);
+
+/// What the trigger of an [OiContextMenu.anchored] can do with its menu.
+final class OiMenuTrigger {
+  const OiMenuTrigger._(this._menu);
+
+  final _OiContextMenuState _menu;
+
+  /// Opens the menu under the trigger. Does nothing while the menu is
+  /// disabled; a second call from the click that just closed it is ignored.
+  void open() {
+    if (_menu.widget.enabled) _menu._openAnchored();
+  }
+
+  /// Closes the menu.
+  void close() => _menu._close();
+
+  /// Whether the menu is showing.
+  bool get expanded => _menu._handle != null;
+}
+
+/// Which edge of its trigger an anchored menu lines up with.
+enum OiMenuAlignment {
+  /// The menu's left edge meets the trigger's left edge.
+  start,
+
+  /// The menu's right edge meets the trigger's right edge.
+  end,
+}
+
 class _OiContextMenuState extends State<OiContextMenu> {
   OiOverlayHandle? _handle;
   ScrollPosition? _scrollPosition;
+  final GlobalKey _triggerKey = GlobalKey();
+  FocusNode? _returnFocus;
+
+  /// The pointer that went down on the trigger while the menu was open (or
+  /// had just been closed by that same pointer). Its tap must close the menu,
+  /// not reopen it.
+  var _swallowNextOpen = false;
+  var _justClosed = false;
 
   @override
   void didChangeDependencies() {
@@ -112,8 +200,20 @@ class _OiContextMenuState extends State<OiContextMenu> {
     _close();
   }
 
-  void _show(Offset globalPosition) {
+  void _openAnchored() {
+    if (_swallowNextOpen) {
+      _swallowNextOpen = false;
+      return;
+    }
+    final box = _triggerKey.currentContext?.findRenderObject() as RenderBox?;
+    if (box == null || !box.hasSize) return;
+    final anchor = box.localToGlobal(Offset.zero) & box.size;
+    _show(anchor.bottomLeft, anchor: anchor);
+  }
+
+  void _show(Offset globalPosition, {Rect? anchor}) {
     _close();
+    _returnFocus = FocusManager.instance.primaryFocus;
 
     final overlays = OiOverlays.maybeOf(context);
     if (overlays != null) {
@@ -124,6 +224,9 @@ class _OiContextMenuState extends State<OiContextMenu> {
         onDismiss: _close,
         builder: (_) => _ContextMenuRoot(
           position: globalPosition,
+          anchor: anchor,
+          alignEnd: widget.alignment == OiMenuAlignment.end,
+          minWidth: widget.matchTriggerWidth ? anchor?.width : null,
           items: widget.items,
           onClose: _close,
         ),
@@ -146,6 +249,9 @@ class _OiContextMenuState extends State<OiContextMenu> {
               ),
               _ContextMenuRoot(
                 position: globalPosition,
+                anchor: anchor,
+                alignEnd: widget.alignment == OiMenuAlignment.end,
+                minWidth: widget.matchTriggerWidth ? anchor?.width : null,
                 items: widget.items,
                 onClose: _close,
               ),
@@ -158,25 +264,65 @@ class _OiContextMenuState extends State<OiContextMenu> {
     }
 
     _updateScrollListener();
+    if (widget.builder != null) setState(() {});
   }
 
   void _close() {
+    if (!_dismiss()) return;
+    // A pointer that closed the menu from outside may be landing on the
+    // trigger in this same event; see [_onTriggerPointerDown].
+    _justClosed = true;
+    scheduleMicrotask(() => _justClosed = false);
+    final returnFocus = _returnFocus;
+    _returnFocus = null;
+    if (returnFocus != null && returnFocus.context != null) {
+      returnFocus.requestFocus();
+    }
+    if (widget.builder != null) setState(() {});
+  }
+
+  /// Removes the menu's overlay; returns whether one was showing.
+  bool _dismiss() {
     _scrollPosition?.removeListener(_onAncestorScroll);
     _scrollPosition = null;
     final handle = _handle;
     _handle = null;
     handle?.dismiss();
+    return handle != null;
   }
+
+  void _onTriggerPointerDown(PointerDownEvent _) {
+    if (_handle != null || _justClosed) _swallowNextOpen = true;
+  }
+
+  // The tap (if any) resolves after the pointer-up dispatch, so the flag is
+  // cleared only once that has run: a drag that never taps cannot leave it
+  // armed for the next real open.
+  void _onTriggerPointerEnd(PointerEvent _) =>
+      scheduleMicrotask(() => _swallowNextOpen = false);
 
   @override
   void dispose() {
-    _close();
+    _dismiss();
     super.dispose();
   }
 
   @override
   Widget build(BuildContext context) {
-    if (!widget.enabled) return widget.child;
+    final builder = widget.builder;
+    if (builder != null) {
+      return Listener(
+        onPointerDown: _onTriggerPointerDown,
+        onPointerUp: _onTriggerPointerEnd,
+        onPointerCancel: _onTriggerPointerEnd,
+        child: KeyedSubtree(
+          key: _triggerKey,
+          child: builder(context, OiMenuTrigger._(this)),
+        ),
+      );
+    }
+    final child = widget.child!;
+    if (!widget.enabled) return child;
 
     return GestureDetector(
       // onSecondaryTapDown shows the menu immediately on right-click.
@@ -191,7 +337,7 @@ class _OiContextMenuState extends State<OiContextMenu> {
           ? (details) => _show(details.globalPosition)
           : null,
       behavior: HitTestBehavior.opaque,
-      child: widget.child,
+      child: child,
     );
   }
 }

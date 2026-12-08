@@ -2,14 +2,17 @@
 // REQ-0014: Required props enforce correctness — buttons require label.
 // REQ-0019: OiButton accessibility enforcement tests.
 
+import 'package:flutter/gestures.dart';
 import 'package:flutter/widgets.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:obers_ui/src/components/buttons/oi_button.dart';
 import 'package:obers_ui/src/components/display/oi_tooltip.dart';
 import 'package:obers_ui/src/foundation/oi_app.dart';
+import 'package:obers_ui/src/foundation/theme/oi_component_themes.dart';
 import 'package:obers_ui/src/foundation/theme/oi_theme_data.dart';
 import 'package:obers_ui/src/primitives/animation/oi_pulse.dart';
 import 'package:obers_ui/src/primitives/display/oi_icon.dart';
+import 'package:obers_ui/src/primitives/interaction/oi_tappable.dart';
 
 import '../../../helpers/pump_app.dart';
 
@@ -684,5 +687,51 @@ void main() {
     final denseH = bodyHeight(tester);
 
     expect(denseH, lessThan(comfortableH));
+  });
+
+  // ── Themed state colours ───────────────────────────────────────────────────
+
+  testWidgets('hover and press use the variant style colours', (tester) async {
+    const rest = Color(0xFF17171B);
+    const hover = Color(0xFF1B1B20);
+    const pressed = Color(0xFF2A2A30);
+    final base = OiThemeData.light();
+    await tester.pumpObers(
+      OiButton.primary(label: 'Go', onTap: () {}),
+      theme: base.copyWith(
+        components: const OiComponentThemes(
+          button: OiButtonThemeData(
+            primaryStyle: OiButtonVariantStyle(
+              background: rest,
+              backgroundHover: hover,
+              backgroundPressed: pressed,
+            ),
+          ),
+        ),
+      ),
+    );
+    OiTappable tappable() => tester.widget<OiTappable>(find.byType(OiTappable));
+    expect(tappable().background, rest);
+    expect(tappable().hoverBackground, hover);
+    expect(tappable().activeBackground, pressed);
+
+    final mouse = await tester.createGesture(kind: PointerDeviceKind.mouse);
+    await mouse.addPointer(location: Offset.zero);
+    addTearDown(mouse.removePointer);
+    await mouse.moveTo(tester.getCenter(find.byType(OiButton)));
+    await tester.pumpAndSettle();
+    final fill = tester
+        .widgetList<AnimatedContainer>(find.byType(AnimatedContainer))
+        .map((c) => (c.decoration! as BoxDecoration).color)
+        .first;
+    expect(fill, hover);
+  });
+
+  testWidgets('a disabled button is dimmed once, not twice', (tester) async {
+    await tester.pumpObers(const OiButton.primary(label: 'No', enabled: false));
+    final dims = tester
+        .widgetList<Opacity>(find.byType(Opacity))
+        .where((o) => o.opacity < 1);
+    expect(dims, hasLength(1));
   });
 }

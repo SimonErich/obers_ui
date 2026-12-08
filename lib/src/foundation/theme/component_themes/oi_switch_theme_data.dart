@@ -1,3 +1,4 @@
+import 'package:flutter/foundation.dart';
 import 'package:flutter/widgets.dart';
 
 /// Theme data for toggle-switch components.
@@ -15,6 +16,8 @@ class OiSwitchThemeData {
     this.activeTrackColor,
     this.inactiveTrackColor,
     this.thumbColor,
+    this.thumbInset,
+    this.thumbShadow,
   });
 
   /// The total width of the switch track in logical pixels.
@@ -32,6 +35,13 @@ class OiSwitchThemeData {
   /// Thumb (knob) color.
   final Color? thumbColor;
 
+  /// Gap between the thumb and the track's edge; 2 by default.
+  final double? thumbInset;
+
+  /// Shadow under the thumb; a soft drop shadow by default, an empty list
+  /// for a flat thumb.
+  final List<BoxShadow>? thumbShadow;
+
   /// Creates a copy with optionally overridden values.
   OiSwitchThemeData copyWith({
     double? width,
@@ -39,6 +49,8 @@ class OiSwitchThemeData {
     Color? activeTrackColor,
     Color? inactiveTrackColor,
     Color? thumbColor,
+    double? thumbInset,
+    List<BoxShadow>? thumbShadow,
   }) {
     return OiSwitchThemeData(
       width: width ?? this.width,
@@ -46,6 +58,8 @@ class OiSwitchThemeData {
       activeTrackColor: activeTrackColor ?? this.activeTrackColor,
       inactiveTrackColor: inactiveTrackColor ?? this.inactiveTrackColor,
       thumbColor: thumbColor ?? this.thumbColor,
+      thumbInset: thumbInset ?? this.thumbInset,
+      thumbShadow: thumbShadow ?? this.thumbShadow,
     );
   }
 
@@ -57,7 +71,9 @@ class OiSwitchThemeData {
         other.height == height &&
         other.activeTrackColor == activeTrackColor &&
         other.inactiveTrackColor == inactiveTrackColor &&
-        other.thumbColor == thumbColor;
+        other.thumbColor == thumbColor &&
+        other.thumbInset == thumbInset &&
+        listEquals(other.thumbShadow, thumbShadow);
   }
 
   @override
@@ -67,5 +83,7 @@ class OiSwitchThemeData {
     activeTrackColor,
     inactiveTrackColor,
     thumbColor,
+    thumbInset,
+    thumbShadow == null ? null : Object.hashAll(thumbShadow!),
   );
 }

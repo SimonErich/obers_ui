@@ -1,8 +1,13 @@
 // Tests do not require documentation comments.
 
+import 'dart:math' as math;
+
+import 'package:flutter/rendering.dart';
 import 'package:flutter/widgets.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:obers_ui/src/components/display/oi_progress.dart';
+import 'package:obers_ui/src/foundation/theme/oi_component_themes.dart';
+import 'package:obers_ui/src/foundation/theme/oi_theme_data.dart';
 
 import '../../../helpers/pump_app.dart';
 
@@ -28,6 +33,50 @@ void main() {
       const OiProgress.linear(value: 0.3, label: 'Loading…'),
     );
     expect(find.text('Loading…'), findsOneWidget);
+  });
+
+  testWidgets('a linear bar fills exactly its share of the track', (
+    tester,
+  ) async {
+    const fill = Color(0xFFD23F0A);
+    final boundary = GlobalKey();
+    await tester.pumpObers(
+      Align(
+        alignment: Alignment.topLeft,
+        child: RepaintBoundary(
+          key: boundary,
+          child: const SizedBox(
+            width: 200,
+            height: 6,
+            child: OiProgress.linear(
+              value: 0.64,
+              color: fill,
+              strokeWidth: 6,
+            ),
+          ),
+        ),
+      ),
+    );
+
+    final render =
+        boundary.currentContext!.findRenderObject()! as RenderRepaintBoundary;
+    final image = await tester.runAsync(render.toImage);
+    final bytes = await tester.runAsync(image!.toByteData);
+    Color at(int x) {
+      final i = (3 * 200 + x) * 4;
+      return Color.fromARGB(
+        bytes!.getUint8(i + 3),
+        bytes.getUint8(i),
+        bytes.getUint8(i + 1),
+        bytes.getUint8(i + 2),
+      );
+    }
+
+    // 64% of 200 is 128: filled just before it, track just after — no round
+    // cap carrying the fill past its share.
+    expect(at(126), fill);
+    expect(at(130), isNot(fill));
+    expect(at(130).a, 1, reason: 'the track goes on under where the fill ends');
   });
 
   testWidgets('indeterminate linear animates', (tester) async {
@@ -97,6 +146,51 @@ void main() {
 
     await tester.pump(const Duration(milliseconds: 600));
     expect(find.byType(CustomPaint), findsAtLeastNWidgets(1));
+  });
+
+  testWidgets('the theme shapes and paces the indeterminate circle', (
+    tester,
+  ) async {
+    const color = Color(0xFF17171B);
+    await tester.pumpObers(
+      const Center(
+        child: OiProgress.circular(
+          indeterminate: true,
+          size: 14,
+          strokeWidth: 2,
+          color: color,
+        ),
+      ),
+      theme: OiThemeData.light().copyWith(
+        components: const OiComponentThemes(
+          progress: OiProgressThemeData(
+            spinnerSweep: 0.75,
+            spinnerPeriod: Duration(milliseconds: 700),
+            spinnerTrack: false,
+            spinnerCap: StrokeCap.butt,
+          ),
+        ),
+      ),
+    );
+    // At rest the gap faces right; a quarter of the period turns the arc a
+    // quarter of the way round from there.
+    await tester.pump(const Duration(milliseconds: 175));
+
+    final ring = find.descendant(
+      of: find.byType(OiProgress),
+      matching: find.byType(CustomPaint),
+    );
+    expect(
+      ring,
+      paints..arc(
+        color: color,
+        strokeWidth: 2,
+        strokeCap: StrokeCap.butt,
+        startAngle: math.pi * 0.75,
+        sweepAngle: math.pi * 1.5,
+      ),
+    );
+    expect(ring, isNot(paints..circle()));
   });
 
   // ── Bulk style ──────────────────────────────────────────────────────────────

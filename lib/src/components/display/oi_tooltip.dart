@@ -7,8 +7,11 @@ import 'package:obers_ui/src/primitives/overlay/oi_floating.dart';
 /// A tooltip that shows [message] (or rich [content]) near its [child].
 ///
 /// On pointer devices, hovering over [child] after [showDelay] shows the
-/// tooltip. On touch devices, long-pressing [child] shows the tooltip and
-/// auto-dismisses it after 2 seconds.
+/// tooltip. Pressing [child] hides it — and cancels one still pending — until
+/// the pointer leaves and comes back, so a button that opens a menu does not
+/// leave its tooltip standing beside the menu. On touch devices,
+/// long-pressing [child] shows the tooltip and auto-dismisses it after 2
+/// seconds.
 ///
 /// {@category Components}
 class OiTooltip extends StatefulWidget {
@@ -130,15 +133,20 @@ class _OiTooltipState extends State<OiTooltip> {
     final anchor = MouseRegion(
       onEnter: (_) => _scheduleShow(),
       onExit: (_) => _hide(),
-      child: GestureDetector(
-        onLongPress: _onLongPress,
-        behavior: HitTestBehavior.opaque,
-        child: widget.child,
+      child: Listener(
+        onPointerDown: (_) => _hide(),
+        child: GestureDetector(
+          onLongPress: _onLongPress,
+          behavior: HitTestBehavior.opaque,
+          child: widget.child,
+        ),
       ),
     );
 
+    // `tooltip`, not `label`: the anchor (usually a button) names itself, and
+    // a label here would merge into it and be read twice.
     return Semantics(
-      label: widget.label,
+      tooltip: widget.label,
       child: OiFloating(
         visible: _visible,
         alignment: widget.alignment,

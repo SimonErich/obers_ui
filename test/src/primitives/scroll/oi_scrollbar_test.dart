@@ -1,5 +1,6 @@
 // Tests do not require documentation comments.
 
+import 'package:flutter/gestures.dart';
 import 'package:flutter/widgets.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:obers_ui/src/foundation/oi_app.dart';
@@ -260,5 +261,35 @@ void main() {
 
     final scrollbar = tester.widget<RawScrollbar>(find.byType(RawScrollbar));
     expect(scrollbar.trackVisibility, isFalse);
+  });
+
+  testWidgets('overlay: hidden at rest, shown while the pointer is over it', (
+    tester,
+  ) async {
+    final controller = ScrollController();
+    addTearDown(controller.dispose);
+    await tester.pumpWidget(
+      pointerApp(
+        OiScrollbar(
+          controller: controller,
+          overlay: true,
+          child: ListView(
+            controller: controller,
+            children: [for (var i = 0; i < 50; i++) Text('Row $i')],
+          ),
+        ),
+      ),
+    );
+    RawScrollbar bar() =>
+        tester.widget<RawScrollbar>(find.byType(RawScrollbar));
+    expect(bar().thumbVisibility, isFalse);
+    expect(bar().trackVisibility, isNot(isTrue));
+
+    final mouse = await tester.createGesture(kind: PointerDeviceKind.mouse);
+    await mouse.addPointer(location: Offset.zero);
+    addTearDown(mouse.removePointer);
+    await mouse.moveTo(tester.getCenter(find.byType(ListView)));
+    await tester.pump();
+    expect(bar().thumbVisibility, isTrue);
   });
 }

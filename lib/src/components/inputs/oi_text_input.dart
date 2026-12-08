@@ -45,6 +45,8 @@ class OiTextInput extends StatefulWidget {
     this.counterBuilder,
     this.onTap,
     this.onTapOutside,
+    this.style,
+    this.contentPadding,
     super.key,
   }) : _isOtp = false,
        _otpLength = 0,
@@ -86,6 +88,8 @@ class OiTextInput extends StatefulWidget {
        counterBuilder = null,
        onTap = null,
        onTapOutside = null,
+       style = null,
+       contentPadding = null,
        _isOtp = false,
        _otpLength = 0,
        _otpOnCompleted = null,
@@ -117,6 +121,8 @@ class OiTextInput extends StatefulWidget {
     this.onSaved,
     this.onTap,
     this.onTapOutside,
+    this.style,
+    this.contentPadding,
     super.key,
   }) : maxLines = 1,
        minLines = null,
@@ -166,6 +172,8 @@ class OiTextInput extends StatefulWidget {
     this.counterBuilder,
     this.onTap,
     this.onTapOutside,
+    this.style,
+    this.contentPadding,
     super.key,
   }) : keyboardType = TextInputType.multiline,
        textInputAction = TextInputAction.newline,
@@ -219,7 +227,9 @@ class OiTextInput extends StatefulWidget {
        showCounter = false,
        counterBuilder = null,
        onTap = null,
-       onTapOutside = null;
+       onTapOutside = null,
+       style = null,
+       contentPadding = null;
 
   /// An optional controller for the text field.
   ///
@@ -323,6 +333,15 @@ class OiTextInput extends StatefulWidget {
 
   /// Called when a tap occurs outside the input.
   final void Function(PointerDownEvent)? onTapOutside;
+
+  /// The text style of the field, e.g. a monospaced face for a key; the
+  /// theme's body style by default. The placeholder takes the same style in
+  /// the placeholder colour.
+  final TextStyle? style;
+
+  /// Padding inside the frame, overriding the text-input theme's
+  /// `contentPadding` for this field.
+  final EdgeInsetsGeometry? contentPadding;
 
   // --- Internal OTP fields ---
   final bool _isOtp;
@@ -474,10 +493,12 @@ class _OiTextInputState extends State<OiTextInput> {
       readOnly: widget.readOnly,
       leading: widget.leading,
       trailing: effectiveTrailing,
+      padding: widget.contentPadding,
       counter: showCounterWidget ? _buildCounter(context) : null,
       child: OiRawInput(
         controller: _controller,
         focusNode: _focusNode,
+        style: widget.style,
         placeholder: widget.placeholder,
         maxLines: widget.maxLines,
         minLines: widget.minLines,

@@ -19,29 +19,36 @@ extension _OiButtonStandardVariants on _OiButtonState {
       widget.variant,
       borderRadius: widget.borderRadius,
     );
+    final variantStyle = _variantStyle(bt, widget.variant);
     final isActive = widget.enabled && !widget.loading;
 
+    // The fill belongs to the tappable, so the theme's hover and pressed
+    // colours replace the generic state wash; OiTappable also dims a disabled
+    // button, so no second Opacity here.
     Widget button = OiTappable(
       onTap: isActive ? widget.onTap : null,
       enabled: isActive,
       semanticLabel: widget.semanticLabel ?? widget.label,
       clipBorderRadius: effectiveRadius,
-      child: Opacity(
-        opacity: widget.enabled ? 1 : 0.4,
-        child: Container(
-          height: height,
-          padding: EdgeInsets.symmetric(horizontal: hPad),
-          decoration: decoration,
-          child: Center(
-            widthFactor: 1,
-            child: _buildContent(
-              context,
-              label: widget.label,
-              icon: widget.icon,
-              iconPosition: widget.iconPosition,
-              foreground: foreground,
-              loading: widget.loading,
-            ),
+      background: decoration.color,
+      hoverBackground: variantStyle?.backgroundHover,
+      activeBackground: variantStyle?.backgroundPressed,
+      child: Container(
+        height: height,
+        padding: EdgeInsets.symmetric(horizontal: hPad),
+        decoration: BoxDecoration(
+          borderRadius: decoration.borderRadius,
+          border: decoration.border,
+        ),
+        child: Center(
+          widthFactor: 1,
+          child: _buildContent(
+            context,
+            label: widget.label,
+            icon: widget.icon,
+            iconPosition: widget.iconPosition,
+            foreground: foreground,
+            loading: widget.loading,
           ),
         ),
       ),

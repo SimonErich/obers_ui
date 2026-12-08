@@ -7,6 +7,7 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:obers_ui/src/components/overlays/oi_context_menu.dart';
 import 'package:obers_ui/src/foundation/oi_icons.dart';
 import 'package:obers_ui/src/primitives/display/oi_icon.dart';
+import 'package:obers_ui/src/primitives/interaction/oi_tappable.dart';
 
 import '../../../helpers/pump_app.dart';
 
@@ -472,6 +473,291 @@ void main() {
       expect(item.children, isNull);
       expect(item.semanticLabel, isNull);
       expect(item.onTap, isNull);
+    });
+  });
+
+  group('OiContextMenu.anchored', () {
+    const trigger = Key('trigger');
+    var picked = <String>[];
+
+    setUp(() => picked = []);
+
+    Widget menu({
+      Alignment at = Alignment.topLeft,
+      OiMenuAlignment alignment = OiMenuAlignment.start,
+    }) => Align(
+      alignment: at,
+      child: Padding(
+        padding: const EdgeInsets.all(40),
+        child: OiContextMenu.anchored(
+          label: 'Sort',
+          alignment: alignment,
+          items: [
+            OiMenuItem(label: 'Newest', onTap: () => picked.add('Newest')),
+            OiMenuItem(label: 'Oldest', onTap: () => picked.add('Oldest')),
+          ],
+          builder: (context, menu) => OiTappable(
+            key: trigger,
+            onTap: menu.open,
+            semanticLabel: menu.expanded ? 'Sort, open' : 'Sort',
+            child: const SizedBox(width: 120, height: 40),
+          ),
+        ),
+      ),
+    );
+
+    Rect panelRect(WidgetTester tester) => tester.getRect(
+      find
+          .ancestor(of: find.text('Newest'), matching: find.byType(Container))
+          .last,
+    );
+
+    testWidgets('opens under the trigger, left edges aligned', (tester) async {
+      await tester.pumpObers(menu(), surfaceSize: const Size(800, 600));
+      await tester.tap(find.byKey(trigger), kind: PointerDeviceKind.mouse);
+      await tester.pumpAndSettle();
+
+      final anchor = tester.getRect(find.byKey(trigger));
+      final panel = panelRect(tester);
+      expect(panel.left, anchor.left);
+      expect(panel.top, anchor.bottom + 6);
+    });
+
+    testWidgets('end alignment lines up the right edges', (tester) async {
+      await tester.pumpObers(
+        menu(at: Alignment.topRight, alignment: OiMenuAlignment.end),
+        surfaceSize: const Size(800, 600),
+      );
+      await tester.tap(find.byKey(trigger), kind: PointerDeviceKind.mouse);
+      await tester.pumpAndSettle();
+
+      final anchor = tester.getRect(find.byKey(trigger));
+      expect(panelRect(tester).right, anchor.right);
+    });
+
+    testWidgets('flips above a trigger near the bottom edge', (tester) async {
+      await tester.pumpObers(
+        menu(at: Alignment.bottomLeft),
+        surfaceSize: const Size(800, 600),
+      );
+      await tester.tap(find.byKey(trigger), kind: PointerDeviceKind.mouse);
+      await tester.pumpAndSettle();
+
+      final anchor = tester.getRect(find.byKey(trigger));
+      expect(panelRect(tester).bottom, anchor.top - 6);
+    });
+
+    group('a menu longer than the screen', () {
+      Widget long() => Padding(
+        padding: const EdgeInsets.only(left: 40, top: 100),
+        child: Align(
+          alignment: Alignment.topLeft,
+          child: OiContextMenu.anchored(
+            label: 'People',
+            items: [
+              for (var i = 0; i < 60; i++)
+                OiMenuItem(label: 'Person $i', onTap: () {}),
+            ],
+            builder: (context, menu) => OiTappable(
+              key: trigger,
+              onTap: menu.open,
+              semanticLabel: 'People',
+              child: const SizedBox(width: 120, height: 40),
+            ),
+          ),
+        ),
+      );
+
+      Rect longPanel(WidgetTester tester) => tester.getRect(
+        find
+            .ancestor(
+              of: find.text('Person 0'),
+              matching: find.byType(Container),
+            )
+            .last,
+      );
+
+      testWidgets('stays under its trigger and scrolls instead', (
+        tester,
+      ) async {
+        await tester.pumpObers(long(), surfaceSize: const Size(800, 600));
+        await tester.tap(find.byKey(trigger), kind: PointerDeviceKind.mouse);
+        await tester.pumpAndSettle();
+
+        final anchor = tester.getRect(find.byKey(trigger));
+        final panel = longPanel(tester);
+        expect(panel.top, anchor.bottom + 6, reason: 'trigger stays visible');
+        expect(panel.bottom, lessThanOrEqualTo(600));
+        expect(find.text('Person 59').hitTestable(), findsNothing);
+      });
+
+      testWidgets('arrow keys scroll the focused row into view', (
+        tester,
+      ) async {
+        await tester.pumpObers(long(), surfaceSize: const Size(800, 600));
+        await tester.tap(find.byKey(trigger), kind: PointerDeviceKind.mouse);
+        await tester.pumpAndSettle();
+
+        // Up from nothing wraps to the last row, far below the fold.
+        await tester.sendKeyEvent(LogicalKeyboardKey.arrowUp);
+        await tester.pumpAndSettle();
+        final panel = longPanel(tester);
+        final last = tester.getRect(find.text('Person 59'));
+        expect(last.bottom, lessThanOrEqualTo(panel.bottom));
+        expect(last.top, greaterThanOrEqualTo(panel.top));
+
+        // Down wraps back to the first row, which scrolls back in.
+        await tester.sendKeyEvent(LogicalKeyboardKey.arrowDown);
+        await tester.pumpAndSettle();
+        expect(
+          tester.getRect(find.text('Person 0')).top,
+          greaterThanOrEqualTo(longPanel(tester).top),
+        );
+      });
+    });
+
+    testWidgets('matchTriggerWidth makes a select list as wide as its field', (
+      tester,
+    ) async {
+      Widget select({required bool match}) => Align(
+        alignment: Alignment.topLeft,
+        child: OiContextMenu.anchored(
+          label: 'Theme',
+          matchTriggerWidth: match,
+          items: [OiMenuItem(label: 'Newest', onTap: () {})],
+          builder: (context, menu) => OiTappable(
+            key: trigger,
+            onTap: menu.open,
+            semanticLabel: 'Theme',
+            child: const SizedBox(width: 420, height: 44),
+          ),
+        ),
+      );
+      await tester.pumpObers(
+        select(match: true),
+        surfaceSize: const Size(800, 600),
+      );
+      await tester.tap(find.byKey(trigger), kind: PointerDeviceKind.mouse);
+      await tester.pumpAndSettle();
+      expect(panelRect(tester).width, 420);
+
+      await tester.tap(find.byKey(trigger), kind: PointerDeviceKind.mouse);
+      await tester.pumpAndSettle();
+      await tester.pumpObers(
+        select(match: false),
+        surfaceSize: const Size(800, 600),
+      );
+      await tester.tap(find.byKey(trigger), kind: PointerDeviceKind.mouse);
+      await tester.pumpAndSettle();
+      expect(panelRect(tester).width, lessThan(420), reason: 'sized to items');
+    });
+
+    testWidgets('typing a letter jumps to the row it starts', (tester) async {
+      await tester.pumpObers(menu(), surfaceSize: const Size(800, 600));
+      await tester.tap(find.byKey(trigger), kind: PointerDeviceKind.mouse);
+      await tester.pumpAndSettle();
+
+      await tester.sendKeyEvent(LogicalKeyboardKey.keyO);
+      await tester.sendKeyEvent(LogicalKeyboardKey.enter);
+      await tester.pumpAndSettle();
+      expect(picked, ['Oldest']);
+    });
+
+    testWidgets('repeating a letter walks its rows; a prefix narrows', (
+      tester,
+    ) async {
+      final names = Align(
+        alignment: Alignment.topLeft,
+        child: OiContextMenu.anchored(
+          label: 'Said by',
+          items: [
+            for (final name in ['Anna', 'Alex', 'Bob', 'Alexandra'])
+              OiMenuItem(label: name, onTap: () => picked.add(name)),
+          ],
+          builder: (context, menu) => OiTappable(
+            key: trigger,
+            onTap: menu.open,
+            semanticLabel: 'Said by',
+            child: const SizedBox(width: 120, height: 40),
+          ),
+        ),
+      );
+      await tester.pumpObers(names, surfaceSize: const Size(800, 600));
+      await tester.tap(find.byKey(trigger), kind: PointerDeviceKind.mouse);
+      await tester.pumpAndSettle();
+      await tester.sendKeyEvent(LogicalKeyboardKey.keyA);
+      await tester.sendKeyEvent(LogicalKeyboardKey.keyA);
+      await tester.sendKeyEvent(LogicalKeyboardKey.enter);
+      await tester.pumpAndSettle();
+      expect(picked, ['Alex'], reason: 'a, a: Anna, then Alex');
+
+      await tester.tap(find.byKey(trigger), kind: PointerDeviceKind.mouse);
+      await tester.pumpAndSettle();
+      for (final key in [
+        LogicalKeyboardKey.keyA,
+        LogicalKeyboardKey.keyL,
+        LogicalKeyboardKey.keyE,
+        LogicalKeyboardKey.keyX,
+        LogicalKeyboardKey.keyA,
+      ]) {
+        await tester.sendKeyEvent(key);
+      }
+      await tester.sendKeyEvent(LogicalKeyboardKey.enter);
+      await tester.pumpAndSettle();
+      expect(picked.last, 'Alexandra');
+    });
+
+    testWidgets('a second click on the trigger closes the menu', (
+      tester,
+    ) async {
+      await tester.pumpObers(menu(), surfaceSize: const Size(800, 600));
+      await tester.tap(find.byKey(trigger), kind: PointerDeviceKind.mouse);
+      await tester.pumpAndSettle();
+      expect(find.text('Newest'), findsOneWidget);
+
+      await tester.tap(find.byKey(trigger), kind: PointerDeviceKind.mouse);
+      await tester.pumpAndSettle();
+      expect(find.text('Newest'), findsNothing);
+
+      await tester.tap(find.byKey(trigger), kind: PointerDeviceKind.mouse);
+      await tester.pumpAndSettle();
+      expect(find.text('Newest'), findsOneWidget, reason: 'and reopens');
+    });
+
+    testWidgets('opens from the keyboard and returns focus on close', (
+      tester,
+    ) async {
+      await tester.pumpObers(menu(), surfaceSize: const Size(800, 600));
+      final node = Focus.of(
+        tester.element(
+          find.descendant(
+            of: find.byKey(trigger),
+            matching: find.byType(GestureDetector),
+          ),
+        ),
+      )..requestFocus();
+      await tester.pump();
+
+      await tester.sendKeyEvent(LogicalKeyboardKey.enter);
+      await tester.pumpAndSettle();
+      expect(find.text('Newest'), findsOneWidget);
+
+      await tester.sendKeyEvent(LogicalKeyboardKey.arrowDown);
+      await tester.sendKeyEvent(LogicalKeyboardKey.arrowDown);
+      await tester.sendKeyEvent(LogicalKeyboardKey.enter);
+      await tester.pumpAndSettle();
+
+      expect(picked, ['Oldest']);
+      expect(find.text('Newest'), findsNothing);
+      expect(node.hasFocus, isTrue);
+    });
+
+    testWidgets('isOpen reaches the trigger', (tester) async {
+      await tester.pumpObers(menu(), surfaceSize: const Size(800, 600));
+      expect(find.bySemanticsLabel('Sort'), findsOneWidget);
+      await tester.tap(find.byKey(trigger), kind: PointerDeviceKind.mouse);
+      await tester.pumpAndSettle();
+      expect(find.bySemanticsLabel('Sort, open'), findsOneWidget);
     });
   });
 }

@@ -21,6 +21,7 @@ class OiFocusRingStyle {
     required this.color,
     this.width = 2.0,
     this.borderRadius = BorderRadius.zero,
+    this.offset = 0,
   });
 
   /// Creates a standard focus ring from [color] (defaults to [primaryColor]).
@@ -40,7 +41,18 @@ class OiFocusRingStyle {
   final double width;
 
   /// The border radius applied to each corner of the ring.
+  ///
+  /// A widget that knows its own outline (an [OiTappable] with a
+  /// `clipBorderRadius`) draws the ring along that outline instead.
   final BorderRadius borderRadius;
+
+  /// The gap between the element's edge and the ring, like CSS
+  /// `outline-offset`.
+  ///
+  /// At 0 the ring is drawn on the element's edge, over its content. Above 0
+  /// it is drawn outside the element, so it stays visible on a filled button
+  /// whose fill matches the ring colour.
+  final double offset;
 
   /// Returns a copy of this style with minimum alpha and width enforced.
   ///
@@ -54,6 +66,7 @@ class OiFocusRingStyle {
       color: clampedColor,
       width: clampedWidth,
       borderRadius: borderRadius,
+      offset: offset,
     );
   }
 
@@ -62,11 +75,13 @@ class OiFocusRingStyle {
     Color? color,
     double? width,
     BorderRadius? borderRadius,
+    double? offset,
   }) {
     return OiFocusRingStyle(
       color: color ?? this.color,
       width: width ?? this.width,
       borderRadius: borderRadius ?? this.borderRadius,
+      offset: offset ?? this.offset,
     );
   }
 
@@ -76,11 +91,12 @@ class OiFocusRingStyle {
     return other is OiFocusRingStyle &&
         other.color == color &&
         other.width == width &&
-        other.borderRadius == borderRadius;
+        other.borderRadius == borderRadius &&
+        other.offset == offset;
   }
 
   @override
-  int get hashCode => Object.hash(color, width, borderRadius);
+  int get hashCode => Object.hash(color, width, borderRadius, offset);
 }
 
 /// Defines a halo/glow effect rendered as a [BoxShadow].
@@ -360,6 +376,8 @@ class OiEffectsTheme {
     this.haloError,
     this.stateTransition = const Duration(milliseconds: 150),
     this.stateTransitionCurve = Curves.easeInOut,
+    this.transformTransition,
+    this.stateLayerBehindContent = false,
   });
 
   /// Creates the standard effects theme using [primaryColor] for focus/hover halos.
@@ -436,6 +454,21 @@ class OiEffectsTheme {
   /// The curve used for state transition animations.
   final Curve stateTransitionCurve;
 
+  /// The duration of scale and translation changes — a press, a lift —
+  /// when they should be quicker than colour changes; [stateTransition] when
+  /// null.
+  final Duration? transformTransition;
+
+  /// Whether the hover and pressed wash is painted between an
+  /// `OiTappable`'s fill and its content, as a CSS `background-image` is,
+  /// rather than over the content.
+  ///
+  /// Behind the content, the wash tints the surface and leaves text and
+  /// icons their own colour. It is then hidden by a child that paints its
+  /// own opaque background, so a surface that wants it gives its fill to the
+  /// tappable as `background`.
+  final bool stateLayerBehindContent;
+
   /// Creates a copy with optionally overridden state styles.
   OiEffectsTheme copyWith({
     OiInteractiveStyle? hover,
@@ -450,6 +483,8 @@ class OiEffectsTheme {
     OiHaloStyle? haloError,
     Duration? stateTransition,
     Curve? stateTransitionCurve,
+    Duration? transformTransition,
+    bool? stateLayerBehindContent,
   }) {
     return OiEffectsTheme(
       hover: hover ?? this.hover,
@@ -464,6 +499,9 @@ class OiEffectsTheme {
       haloError: haloError ?? this.haloError,
       stateTransition: stateTransition ?? this.stateTransition,
       stateTransitionCurve: stateTransitionCurve ?? this.stateTransitionCurve,
+      transformTransition: transformTransition ?? this.transformTransition,
+      stateLayerBehindContent:
+          stateLayerBehindContent ?? this.stateLayerBehindContent,
     );
   }
 
@@ -482,7 +520,9 @@ class OiEffectsTheme {
         other.haloFocus == haloFocus &&
         other.haloError == haloError &&
         other.stateTransition == stateTransition &&
-        other.stateTransitionCurve == stateTransitionCurve;
+        other.stateTransitionCurve == stateTransitionCurve &&
+        other.transformTransition == transformTransition &&
+        other.stateLayerBehindContent == stateLayerBehindContent;
   }
 
   @override
@@ -499,5 +539,7 @@ class OiEffectsTheme {
     haloError,
     stateTransition,
     stateTransitionCurve,
+    transformTransition,
+    stateLayerBehindContent,
   ]);
 }

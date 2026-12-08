@@ -1,5 +1,6 @@
 import 'package:flutter/widgets.dart';
 import 'package:obers_ui/src/foundation/oi_app.dart';
+import 'package:obers_ui/src/foundation/theme/oi_theme.dart';
 
 /// A platform-adaptive scrollbar that wraps any scrollable [child].
 ///
@@ -8,6 +9,10 @@ import 'package:obers_ui/src/foundation/oi_app.dart';
 /// conventions. On touch devices ([OiDensity.comfortable]) it renders as a
 /// thin overlay bar that is only visible while scrolling (unless [alwaysShow]
 /// is `true`).
+///
+/// With [overlay] the pointer variant floats instead: a slim bar that shows
+/// while the pointer is over the scrollable or while it scrolls, then fades —
+/// the overlay scrollbars of GNOME, COSMIC and macOS.
 ///
 /// Uses [RawScrollbar] from `package:flutter/widgets.dart` — no Material
 /// dependency.
@@ -24,7 +29,7 @@ import 'package:obers_ui/src/foundation/oi_app.dart';
 /// ```
 ///
 /// {@category Primitives}
-class OiScrollbar extends StatelessWidget {
+class OiScrollbar extends StatefulWidget {
   /// Creates an [OiScrollbar].
   const OiScrollbar({
     required this.child,
@@ -33,6 +38,7 @@ class OiScrollbar extends StatelessWidget {
     this.showTrack,
     this.thickness,
     this.radius,
+    this.overlay = false,
     super.key,
   });
 
@@ -62,11 +68,44 @@ class OiScrollbar extends StatelessWidget {
   /// Radius of the scrollbar thumb corners.
   final Radius? radius;
 
+  /// Whether a pointer-device bar floats over the content and shows only
+  /// while hovered or scrolling, instead of permanently.
+  final bool overlay;
+
+  @override
+  State<OiScrollbar> createState() => _OiScrollbarState();
+}
+
+class _OiScrollbarState extends State<OiScrollbar> {
+  var _hovered = false;
+
   @override
   Widget build(BuildContext context) {
+    final controller = widget.controller;
+    final alwaysShow = widget.alwaysShow;
+    final showTrack = widget.showTrack;
+    final thickness = widget.thickness;
+    final radius = widget.radius;
+    final child = widget.child;
     final density = OiDensityScope.of(context);
     final isPointer =
         density == OiDensity.compact || density == OiDensity.dense;
+
+    if (isPointer && widget.overlay) {
+      return MouseRegion(
+        onEnter: (_) => setState(() => _hovered = true),
+        onExit: (_) => setState(() => _hovered = false),
+        child: RawScrollbar(
+          controller: controller,
+          thumbVisibility: alwaysShow ?? _hovered,
+          thickness: thickness ?? 6,
+          radius: radius ?? const Radius.circular(3),
+          thumbColor: context.colors.textMuted.withValues(alpha: 0.45),
+          fadeDuration: context.animations.fast,
+          child: child,
+        ),
+      );
+    }
 
     if (isPointer) {
       final thumbVisible = alwaysShow ?? true;

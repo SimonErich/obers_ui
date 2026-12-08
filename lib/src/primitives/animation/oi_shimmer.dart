@@ -36,15 +36,16 @@ class OiShimmer extends StatefulWidget {
 
   /// Base (dark) color of the shimmer gradient.
   ///
-  /// Defaults to `Color(0xFFE0E0E0)`.
+  /// Defaults to the skeleton theme's colour, else the surface's active one.
   final Color? baseColor;
 
   /// Highlight (light) color of the shimmer gradient.
   ///
-  /// Defaults to `Color(0xFFF5F5F5)`.
+  /// Defaults to the skeleton theme's highlight, else the surface's hover one.
   final Color? highlightColor;
 
-  /// Duration of one shimmer sweep. Defaults to 1500 ms.
+  /// Duration of one shimmer sweep. Defaults to the skeleton theme's period,
+  /// else 1500 ms.
   final Duration? duration;
 
   /// Whether the shimmer animation is active.
@@ -67,10 +68,12 @@ class _OiShimmerState extends State<OiShimmer>
       vsync: this,
       duration: widget.duration ?? const Duration(milliseconds: 1500),
     );
-    if (widget.active) {
-      unawaited(_controller.repeat());
-    }
   }
+
+  Duration get _period =>
+      widget.duration ??
+      context.components.skeleton?.period ??
+      const Duration(milliseconds: 1500);
 
   @override
   void didChangeDependencies() {
@@ -81,14 +84,14 @@ class _OiShimmerState extends State<OiShimmer>
   @override
   void didUpdateWidget(OiShimmer oldWidget) {
     super.didUpdateWidget(oldWidget);
-    if (oldWidget.duration != widget.duration) {
-      _controller.duration =
-          widget.duration ?? const Duration(milliseconds: 1500);
-    }
     _syncAnimation();
   }
 
   void _syncAnimation() {
+    if (_controller.duration != _period) {
+      _controller.duration = _period;
+      if (_controller.isAnimating) unawaited(_controller.repeat());
+    }
     final reduced =
         context.animations.reducedMotion ||
         MediaQuery.disableAnimationsOf(context);
@@ -112,8 +115,11 @@ class _OiShimmerState extends State<OiShimmer>
     if (!widget.active) return widget.child;
 
     final colors = context.colors;
-    final base = widget.baseColor ?? colors.surfaceActive;
-    final highlight = widget.highlightColor ?? colors.surfaceHover;
+    final theme = context.components.skeleton;
+    final base = widget.baseColor ?? theme?.color ?? colors.surfaceActive;
+    final highlight =
+        widget.highlightColor ?? theme?.highlightColor ?? colors.surfaceHover;
+    final curve = theme?.curve ?? Curves.linear;
     final reduced =
         context.animations.reducedMotion ||
         MediaQuery.disableAnimationsOf(context);
@@ -128,7 +134,7 @@ class _OiShimmerState extends State<OiShimmer>
     return AnimatedBuilder(
       animation: _controller,
       builder: (context, child) {
-        final t = _controller.value;
+        final t = curve.transform(_controller.value);
         // Sweep the gradient from well left (-1) to well right (2).
         final begin = Alignment(-2 + t * 4, 0);
         final end = Alignment(-1 + t * 4, 0);

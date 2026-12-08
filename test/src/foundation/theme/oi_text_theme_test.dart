@@ -16,6 +16,8 @@ void main() {
       expect(variants, contains(OiLabelVariant.h4));
       expect(variants, contains(OiLabelVariant.body));
       expect(variants, contains(OiLabelVariant.bodyStrong));
+      expect(variants, contains(OiLabelVariant.prose));
+      expect(variants, contains(OiLabelVariant.numeric));
       expect(variants, contains(OiLabelVariant.small));
       expect(variants, contains(OiLabelVariant.smallStrong));
       expect(variants, contains(OiLabelVariant.tiny));
@@ -23,7 +25,7 @@ void main() {
       expect(variants, contains(OiLabelVariant.code));
       expect(variants, contains(OiLabelVariant.overline));
       expect(variants, contains(OiLabelVariant.link));
-      expect(variants, hasLength(14));
+      expect(variants, hasLength(16));
     });
   });
 

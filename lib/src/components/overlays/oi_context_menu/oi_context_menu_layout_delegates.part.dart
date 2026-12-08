@@ -51,6 +51,71 @@ class _CursorPositionDelegate extends SingleChildLayoutDelegate {
       screenPadding != old.screenPadding;
 }
 
+// ── Trigger-anchored positioning delegate ──────────────────────────────────
+
+/// Places a dropdown under its trigger, flipping it above when it does not
+/// fit below, and keeps it on screen horizontally.
+///
+/// A menu taller than the room on either side is capped to the roomier side
+/// (its panel scrolls), so it never covers the trigger it hangs from.
+class _AnchorPositionDelegate extends SingleChildLayoutDelegate {
+  const _AnchorPositionDelegate({
+    required this.anchor,
+    required this.alignEnd,
+    required this.gap,
+    required this.screenPadding,
+  });
+
+  final Rect anchor;
+  final bool alignEnd;
+  final double gap;
+  final EdgeInsets screenPadding;
+
+  double _roomBelow(double height) =>
+      height - screenPadding.bottom - anchor.bottom - gap;
+
+  double _roomAbove() => anchor.top - gap - screenPadding.top;
+
+  @override
+  BoxConstraints getConstraintsForChild(BoxConstraints constraints) {
+    final screen = _CursorPositionDelegate(
+      cursorPosition: Offset.zero,
+      screenPadding: screenPadding,
+    ).getConstraintsForChild(constraints);
+    final room = math.max(_roomBelow(constraints.maxHeight), _roomAbove());
+    return screen.copyWith(
+      maxHeight: room.clamp(0.0, screen.maxHeight),
+    );
+  }
+
+  @override
+  Offset getPositionForChild(Size screenSize, Size childSize) {
+    final safeLeft = screenPadding.left;
+    final safeTop = screenPadding.top;
+    final safeRight = screenSize.width - screenPadding.right;
+    final safeBottom = screenSize.height - screenPadding.bottom;
+
+    var x = alignEnd ? anchor.right - childSize.width : anchor.left;
+    x = x.clamp(safeLeft, math.max(safeLeft, safeRight - childSize.width));
+
+    final below = _roomBelow(screenSize.height);
+    final above = _roomAbove();
+    final fitsBelow = childSize.height <= below;
+    final fitsAbove = childSize.height <= above;
+    final goAbove = !fitsBelow && (fitsAbove || above > below);
+    var y = goAbove ? anchor.top - gap - childSize.height : anchor.bottom + gap;
+    y = y.clamp(safeTop, math.max(safeTop, safeBottom - childSize.height));
+    return Offset(x, y);
+  }
+
+  @override
+  bool shouldRelayout(_AnchorPositionDelegate old) =>
+      anchor != old.anchor ||
+      alignEnd != old.alignEnd ||
+      gap != old.gap ||
+      screenPadding != old.screenPadding;
+}
+
 // ── Sub-menu positioning delegate ──────────────────────────────────────────
 
 class _SubMenuPositionDelegate extends SingleChildLayoutDelegate {

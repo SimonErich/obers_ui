@@ -267,7 +267,8 @@ Per-widget visual overrides (all nullable, all have `copyWith`):
 | `switchTheme` | `OiSwitchThemeData` | Switch styling |
 | `sheet` | `OiSheetThemeData` | Sheet appearance |
 | `avatar` | `OiAvatarThemeData` | Avatar styling |
-| `progress` | `OiProgressThemeData` | Progress bar styling |
+| `progress` | `OiProgressThemeData` | Progress bar styling; spinner sweep, period, track and cap |
+| `skeleton` | `OiSkeletonThemeData` | Placeholder colour, shimmer highlight/period/curve, corner radius |
 | `sidebar` | `OiSidebarThemeData` | Sidebar appearance |
 | `fileExplorer` | `OiFileExplorerThemeData` | File explorer styling |
 | `fieldDisplay` | `OiFieldDisplayThemeData` | Field display styling |
@@ -575,6 +576,19 @@ Pulsing attention indicator. Use for notification dots, live status indicators.
 
 ---
 
+#### OiAppear
+**Tags:** `animation`, `enter`, `fade`, `appear`
+**Tier:** Primitive
+
+Fades its child in and raises it into place once, when it is first built
+(`duration` 320 ms, `curve` `Cubic(.2, .8, .2, 1)`, `offset` `(0, 6)`).
+Shows the child at once under reduced motion. Give it a new `key` to play
+again for new content.
+
+**Use When:** A panel's content changes (a selection, a decided row).
+
+---
+
 #### OiShimmer
 **Tags:** `animation`, `loading`, `skeleton`, `placeholder`
 **Tier:** Primitive
@@ -858,6 +872,31 @@ Keyboard focus confinement for modals/dialogs. Cycles focus within subtree on Ta
 
 ---
 
+#### OiFieldFrame
+**Tags:** `input`, `field`, `frame`, `border`, `hover`, `focus`
+**Tier:** Primitive
+
+The text input's frame around a custom field — a search bar, a pill with a
+button inside: fill, radius and padding, and the theme's rest, hover and
+focus borders drawn inside the box. Focus follows any focus inside the child;
+`focused` forces it.
+
+**Use When:** A field that `OiTextInput` cannot build but must look and
+behave like one.
+
+---
+
+#### OiToastArea
+**Tags:** `toast`, `overlay`, `region`
+**Tier:** Component
+
+Wrap a panel so the toasts its screen shows appear over that panel (its
+bottom centre, say) rather than the window. `OiToast.show(context)` finds
+the area around `context`, else the first one inside it. `margin` overrides
+the toast theme's, e.g. `EdgeInsets.only(bottom: 96)` to clear a bottom bar.
+
+---
+
 #### OiTappable
 **Tags:** `tap`, `press`, `hover`, `focus`, `interaction`, `clickable`
 **Tier:** Primitive
@@ -875,6 +914,24 @@ Foundation of every interactive element. Manages tap/long-press/double-tap/hover
 - `focusable` (bool, default: true)
 - `semanticLabel` (String?)
 - `cursor` (MouseCursor?)
+- `background` / `hoverBackground` / `activeBackground` (Color?) — a fill per
+  state, cross-faded with the theme's duration; replaces the generic hover
+  overlay for surfaces with their own hover colour
+- `pressedScale` (double?) — scale while pressed (theme default otherwise)
+- `stateOverlay` (bool, default: true) — false when the child draws its own
+  hover/press look
+- `overlayColor` (Color?) — this widget's hover/press wash, e.g. a light one
+  on a dark fill
+- `hoverShadows` (List<BoxShadow>?) / `hoverOffset` (Offset?) / `hoverScale`
+  (double?) — a card that lifts under the pointer
+- `clipBorderRadius` — clips the state layers to the shape
+
+With `OiEffectsThemeData.stateLayerBehindContent` the wash is painted under
+the child (a CSS background) rather than over it;
+`OiEffectsThemeData.transformTransition` paces scale and offset.
+
+Keyboard focus draws the theme's `OiFocusRingStyle` outside the child
+(`offset` sets the gap); a key-up only activates after its own key-down.
 
 **Use When:** Making any widget interactive. All higher-tier interactive widgets use this internally.
 **Avoid When:** Standard buttons — use `OiButton`. Standard list items — use `OiListTile`.
@@ -1086,6 +1143,10 @@ Detects scroll-to-edge and fires load callback.
 **Tier:** Primitive
 
 Themed scrollbar with hover fade.
+
+`overlay: true` (pointer devices) hides the bar until the pointer is over the
+scroll view or it scrolls, then shows a slim, theme-tinted thumb — for lists
+whose design shows no permanent scrollbar.
 
 ---
 
@@ -1655,7 +1716,11 @@ Progress indicator: linear, circular, steps, or bulk. Determinate or indetermina
 - `.steps()` — row of step dots
 - `.bulk({required int current, required int total})` — linear bar with "label (current/total)" counter, optional percentage, optional `currentItemLabel`
 
-**Theme:** `context.components.progress` -> `OiProgressThemeData`
+**Theme:** `context.components.progress` -> `OiProgressThemeData`.
+`spinnerSweep` (share of a turn), `spinnerPeriod`, `spinnerTrack` and
+`spinnerCap` shape `.circular(indeterminate: true)` — e.g. `0.75`, 700 ms, no
+track, `StrokeCap.butt` for a CSS border spinner. Reduced motion holds it
+still.
 
 **Use When:** Loading states, upload/download progress, step completion, batch operations.
 
@@ -1783,7 +1848,11 @@ Quoted reply display within message bubbles.
 **Tags:** `skeleton`, `loading`, `placeholder`, `shimmer`
 **Tier:** Component
 
-Multiple skeleton loaders for content loading state.
+Multiple skeleton loaders for content loading state. Compose
+`OiSkeletonLine(width:, height:)` and `OiSkeletonBox(width:, height:,
+borderRadius:)` inside it; `active: false` stills every one of them (e.g.
+reduced-motion previews). Colour, highlight, period, curve and the default
+corner radius come from `OiSkeletonThemeData` (`components.skeleton`).
 
 **Use When:** Loading state for multiple elements (card grid, form, list).
 **Combine With:** `OiShimmer`
@@ -1802,7 +1871,10 @@ Storage usage visualization (circular or linear).
 **Tags:** `tooltip`, `hint`, `help`, `hover`, `info`
 **Tier:** Component
 
-Hover/focus tooltip.
+Hover/focus tooltip. Pressing the anchor hides it (and cancels a pending
+one) until the pointer leaves and returns, so a menu button's tooltip never
+stands beside its open menu. Announced as the anchor's `tooltip`, not a second
+label.
 
 **Theme:** `context.components.tooltip` -> `OiTooltipThemeData`
 
@@ -3423,6 +3495,20 @@ keyboard navigation, and recursive sub-menu support.
 - `items` (List\<OiMenuItem\>, required) — Menu items
 - `enabled` (bool, default: true) — Disable the trigger
 
+**Dropdowns:** `OiContextMenu.anchored(label:, items:, builder:, alignment:,
+matchTriggerWidth:)` opens under its trigger instead of at the pointer. The
+`builder` gets an `OiMenuTrigger` (`open()`, `close()`, `expanded`): wire
+`open` to the trigger's own `onTap`, so click, Enter and Space all open it and
+the trigger keeps its hover/focus look. The panel flips above when there is no
+room below; a menu taller than the room is capped to the roomier side and
+scrolls, never covering its trigger. `OiMenuAlignment.end` lines up the right
+edges; `matchTriggerWidth: true` makes a select field's list as wide as the
+field. Focus returns to the trigger on close; a second click closes it.
+
+**Keyboard:** arrows move (Up from nothing starts at the last row) and scroll
+the row into view; Enter/Space pick; Escape closes; typing jumps to the row
+whose label starts with the typed letters (repeat a letter to walk its rows).
+
 **Companion:** `OiMenuItem` with `label`, `icon`, `shortcut`, `onTap`, `enabled`,
 `checked`, `children` (sub-menus), `semanticLabel`, `destructive`.
 Use `OiMenuDivider()` for visual separators.
@@ -3597,15 +3683,20 @@ Auto-dismissing notification.
 **Key Parameters:**
 - `message` (String, required)
 - `level` (OiToastLevel, default: info) — info/success/warning/error
-- `position` (OiToastPosition, default: bottomRight) — 6 positions
-- `duration` (Duration, default: 4s)
+- `position` (OiToastPosition?, default: the theme's, else bottomRight) — 6 positions
+- `duration` (Duration?, default: the theme's, else 4s)
 - `pauseOnHover` (bool, default: true)
 - `action` (Widget?) — Action button
 - `onDismiss` (VoidCallback?)
 
 **Static Method:** `OiToast.show(context, message: '...', level: OiToastLevel.success)`
+— lands over the nearest `OiToastArea` when there is one.
 
-**Theme:** `context.components.toast` -> `OiToastThemeData`
+**Theme:** `context.components.toast` -> `OiToastThemeData`: surface
+(`backgroundColor`, `borderRadius`, `borderColor`, `shadow`, `accentStrip`,
+`padding`, `gap`, `minWidth`/`maxWidth`), `textStyle`, `iconBuilder` (badge per
+level), defaults (`position`, `duration`, `margin`) and the entrance
+(`enterOffset`, `enterDuration`, `enterCurve`).
 
 **Use When:** Non-blocking feedback (save success, copy confirmation, errors).
 **Avoid When:** Critical info — use `OiDialog`.

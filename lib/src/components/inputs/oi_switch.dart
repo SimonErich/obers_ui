@@ -73,14 +73,16 @@ class _OiSwitchState extends State<OiSwitch> {
   @override
   Widget build(BuildContext context) {
     final colors = context.colors;
+    final st = context.components.switchTheme;
+    // The theme's track size, when it sets one, is the switch's size: an app
+    // whose design draws one switch should not have to pass a size to each.
     final dim = _dimensions();
-    final trackW = dim.width;
-    final trackH = dim.height;
-    const padding = 2.0;
+    final trackW = st?.width ?? dim.width;
+    final trackH = st?.height ?? dim.height;
+    final padding = st?.thumbInset ?? 2.0;
     final thumbSize = trackH - padding * 2;
     final travelDistance = trackW - thumbSize - padding * 2;
 
-    final st = context.components.switchTheme;
     final trackColor = widget.value
         ? (st?.activeTrackColor ?? colors.primary.base)
         : (st?.inactiveTrackColor ?? colors.border);
@@ -119,15 +121,17 @@ class _OiSwitchState extends State<OiSwitch> {
               decoration: BoxDecoration(
                 color: st?.thumbColor ?? colors.surface,
                 shape: BoxShape.circle,
-                boxShadow: [
-                  BoxShadow(
-                    color: colors.overlay.withValues(
-                      alpha: widget.value ? 0.4 : 0.3,
-                    ),
-                    blurRadius: widget.value ? 6 : 4,
-                    offset: const Offset(0, 1),
-                  ),
-                ],
+                boxShadow:
+                    st?.thumbShadow ??
+                    [
+                      BoxShadow(
+                        color: colors.overlay.withValues(
+                          alpha: widget.value ? 0.4 : 0.3,
+                        ),
+                        blurRadius: widget.value ? 6 : 4,
+                        offset: const Offset(0, 1),
+                      ),
+                    ],
               ),
             ),
           ),
@@ -135,13 +139,16 @@ class _OiSwitchState extends State<OiSwitch> {
       ),
     );
 
-    Widget content = OiTappable(
-      onTap: widget.enabled
-          ? () => widget.onChanged?.call(!widget.value)
-          : null,
-      enabled: widget.enabled,
-      clipBorderRadius: BorderRadius.circular(trackH / 2),
-      child: track,
+    Widget content = Semantics(
+      toggled: widget.value,
+      child: OiTappable(
+        onTap: widget.enabled
+            ? () => widget.onChanged?.call(!widget.value)
+            : null,
+        enabled: widget.enabled,
+        clipBorderRadius: BorderRadius.circular(trackH / 2),
+        child: track,
+      ),
     );
 
     if (widget.label != null) {

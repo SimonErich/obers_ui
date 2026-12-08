@@ -32,6 +32,7 @@ class OiPulse extends StatefulWidget {
     this.minScale = 1.0,
     this.maxScale = 1.0,
     this.duration,
+    this.curve = Curves.linear,
     super.key,
   });
 
@@ -57,8 +58,13 @@ class OiPulse extends StatefulWidget {
   /// Set above 1.0 to add a scale component to the pulse. Defaults to 1.0.
   final double maxScale;
 
-  /// Duration of one full pulse cycle. Defaults to 1000 ms.
+  /// Duration of one sweep, from the minimum to the maximum (or back).
+  /// A full cycle takes twice as long. Defaults to 1000 ms.
   final Duration? duration;
+
+  /// The pace of each sweep, e.g. [Curves.easeInOut] for a breathing dot or
+  /// `Threshold(0.5)` for a caret that blinks on and off.
+  final Curve curve;
 
   @override
   State<OiPulse> createState() => _OiPulseState();
@@ -98,21 +104,23 @@ class _OiPulseState extends State<OiPulse> with SingleTickerProviderStateMixin {
     if (oldWidget.minOpacity != widget.minOpacity ||
         oldWidget.maxOpacity != widget.maxOpacity ||
         oldWidget.minScale != widget.minScale ||
-        oldWidget.maxScale != widget.maxScale) {
+        oldWidget.maxScale != widget.maxScale ||
+        oldWidget.curve != widget.curve) {
       _buildAnimations();
     }
     _syncAnimation();
   }
 
   void _buildAnimations() {
+    final paced = CurvedAnimation(parent: _controller, curve: widget.curve);
     _opacityAnim = Tween<double>(
       begin: widget.minOpacity,
       end: widget.maxOpacity,
-    ).animate(_controller);
+    ).animate(paced);
     _scaleAnim = Tween<double>(
       begin: widget.minScale,
       end: widget.maxScale,
-    ).animate(_controller);
+    ).animate(paced);
   }
 
   void _syncAnimation() {

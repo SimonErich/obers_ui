@@ -29,6 +29,7 @@ import 'package:obers_ui/src/foundation/theme/component_themes/oi_segmented_cont
 import 'package:obers_ui/src/foundation/theme/component_themes/oi_select_theme_data.dart';
 import 'package:obers_ui/src/foundation/theme/component_themes/oi_sheet_theme_data.dart';
 import 'package:obers_ui/src/foundation/theme/component_themes/oi_sidebar_theme_data.dart';
+import 'package:obers_ui/src/foundation/theme/component_themes/oi_skeleton_theme_data.dart';
 import 'package:obers_ui/src/foundation/theme/component_themes/oi_slider_theme_data.dart';
 import 'package:obers_ui/src/foundation/theme/component_themes/oi_sliver_header_theme_data.dart';
 import 'package:obers_ui/src/foundation/theme/component_themes/oi_switch_theme_data.dart';
@@ -73,6 +74,7 @@ export 'component_themes/oi_segmented_control_theme_data.dart';
 export 'component_themes/oi_select_theme_data.dart';
 export 'component_themes/oi_sheet_theme_data.dart';
 export 'component_themes/oi_sidebar_theme_data.dart';
+export 'component_themes/oi_skeleton_theme_data.dart';
 export 'component_themes/oi_slider_theme_data.dart';
 export 'component_themes/oi_sliver_header_theme_data.dart';
 export 'component_themes/oi_switch_theme_data.dart';
@@ -114,6 +116,7 @@ class OiComponentThemes {
     this.sheet,
     this.avatar,
     this.progress,
+    this.skeleton,
     this.sidebar,
     this.fileExplorer,
     this.fieldDisplay,
@@ -161,6 +164,7 @@ class OiComponentThemes {
       sheet = null,
       avatar = null,
       progress = null,
+      skeleton = null,
       sidebar = null,
       fileExplorer = null,
       fieldDisplay = null,
@@ -238,6 +242,9 @@ class OiComponentThemes {
 
   /// Theme overrides for progress components.
   final OiProgressThemeData? progress;
+
+  /// Theme overrides for loading placeholders and their shimmer.
+  final OiSkeletonThemeData? skeleton;
 
   /// Theme overrides for sidebar / navigation-rail components.
   final OiSidebarThemeData? sidebar;
@@ -328,6 +335,7 @@ class OiComponentThemes {
     OiSheetThemeData? sheet,
     OiAvatarThemeData? avatar,
     OiProgressThemeData? progress,
+    OiSkeletonThemeData? skeleton,
     OiSidebarThemeData? sidebar,
     OiFileExplorerThemeData? fileExplorer,
     OiFieldDisplayThemeData? fieldDisplay,
@@ -371,6 +379,7 @@ class OiComponentThemes {
       sheet: sheet ?? this.sheet,
       avatar: avatar ?? this.avatar,
       progress: progress ?? this.progress,
+      skeleton: skeleton ?? this.skeleton,
       sidebar: sidebar ?? this.sidebar,
       fileExplorer: fileExplorer ?? this.fileExplorer,
       fieldDisplay: fieldDisplay ?? this.fieldDisplay,
@@ -419,6 +428,7 @@ class OiComponentThemes {
         other.sheet == sheet &&
         other.avatar == avatar &&
         other.progress == progress &&
+        other.skeleton == skeleton &&
         other.sidebar == sidebar &&
         other.fileExplorer == fileExplorer &&
         other.fieldDisplay == fieldDisplay &&
@@ -464,6 +474,7 @@ class OiComponentThemes {
     avatar,
     Object.hash(
       progress,
+      skeleton,
       sidebar,
       fileExplorer,
       fieldDisplay,

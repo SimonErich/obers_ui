@@ -10,6 +10,7 @@ import 'package:obers_ui/src/foundation/oi_accessibility.dart' show OiA11y;
 import 'package:obers_ui/src/foundation/oi_app.dart';
 import 'package:obers_ui/src/foundation/oi_platform.dart';
 import 'package:obers_ui/src/foundation/theme/oi_effects_theme.dart';
+import 'package:obers_ui/src/foundation/theme/oi_theme.dart';
 import 'package:obers_ui/src/primitives/interaction/oi_tappable.dart';
 
 import '../../../helpers/pump_app.dart';
@@ -46,6 +47,32 @@ Widget pointerApp(Widget child) => OiApp(
     child: child,
   ),
 );
+
+/// The scale the tappable currently animates to.
+double _scaleOf(WidgetTester tester) =>
+    tester.widget<AnimatedScale>(find.byType(AnimatedScale)).scale;
+
+/// The fill colour the tappable currently paints, or null when it paints none.
+Color? _fillOf(WidgetTester tester) {
+  final containers = tester.widgetList<AnimatedContainer>(
+    find.byType(AnimatedContainer),
+  );
+  if (containers.isEmpty) return null;
+  return (containers.first.decoration! as BoxDecoration).color;
+}
+
+/// Focuses the tappable under keyboard highlighting.
+Future<void> _focusWithKeyboard(WidgetTester tester) async {
+  FocusManager.instance.highlightStrategy =
+      FocusHighlightStrategy.alwaysTraditional;
+  addTearDown(
+    () => FocusManager.instance.highlightStrategy =
+        FocusHighlightStrategy.automatic,
+  );
+  Focus.of(tester.element(find.byType(GestureDetector))).requestFocus();
+  await tester.pump();
+  await tester.pump();
+}
 
 void main() {
   // ── 1. Renders child ───────────────────────────────────────────────────────
@@ -567,9 +594,7 @@ void main() {
     await tester.pump();
 
     // The dragging style from OiEffectsTheme.standard has scale > 1.0 (1.03).
-    // Verify a Transform widget is present with the dragging scale.
-    final transforms = tester.widgetList<Transform>(find.byType(Transform));
-    expect(transforms, isNotEmpty);
+    expect(_scaleOf(tester), greaterThan(1));
   });
 
   testWidgets('isDragging=false: no dragging scale applied by default', (
@@ -581,9 +606,8 @@ void main() {
     await tester.pump();
 
     // Default state (no dragging, no hover, no focus, no press) applies
-    // OiInteractiveStyle.none which has scale=1.0, so no Transform.
-    final transforms = tester.widgetList<Transform>(find.byType(Transform));
-    expect(transforms, isEmpty);
+    // OiInteractiveStyle.none which has scale=1.0.
+    expect(_scaleOf(tester), 1);
   });
 
   testWidgets('isDragging takes priority over pressed state', (tester) async {
@@ -598,9 +622,7 @@ void main() {
     await tester.pump();
 
     // The dragging style has scale 1.03 (> 1), active has 0.97 (< 1).
-    // Verify scale > 1 by checking Transform is present.
-    final transforms = tester.widgetList<Transform>(find.byType(Transform));
-    expect(transforms, isNotEmpty);
+    expect(_scaleOf(tester), greaterThan(1));
   });
 
   // ── 21. Keyboard activation: other keys do NOT trigger onTap ───────────────
@@ -625,4 +647,420 @@ void main() {
 
     expect(tapped, isFalse);
   });
+
+  // ── 22. Own state colours ──────────────────────────────────────────────────
+
+  group('own state colours', () {
+    const rest = Color(0xFFF4F2EE);
+    const hover = Color(0xFFE6E3DD);
+    const pressed = Color(0xFFD9D5CE);
+
+    testWidgets('paints no fill when no colour is given', (tester) async {
+      await tester.pumpObers(
+        OiTappable(onTap: () {}, child: const SizedBox(width: 60, height: 60)),
+      );
+      expect(_fillOf(tester), isNull);
+    });
+
+    testWidgets('rests in background, hovers in hoverBackground', (
+      tester,
+    ) async {
+      await tester.pumpObers(
+        OiTappable(
+          onTap: () {},
+          background: rest,
+          hoverBackground: hover,
+          clipBorderRadius: BorderRadius.circular(20),
+          child: const SizedBox(width: 60, height: 60),
+        ),
+      );
+      expect(_fillOf(tester), rest);
+
+      final mouse = await tester.createGesture(kind: PointerDeviceKind.mouse);
+      await mouse.addPointer(location: Offset.zero);
+      addTearDown(mouse.removePointer);
+      await mouse.moveTo(tester.getCenter(find.byType(OiTappable)));
+      await tester.pump();
+
+      expect(_fillOf(tester), hover);
+      final overlay = tester
+          .widgetList<AnimatedOpacity>(find.byType(AnimatedOpacity))
+          .singleWhere((o) => o.child is ColoredBox);
+      expect(overlay.opacity, 0, reason: 'the theme wash steps aside');
+    });
+
+    testWidgets('pressed uses activeBackground and pressedScale', (
+      tester,
+    ) async {
+      await tester.pumpObers(
+        OiTappable(
+          onTap: () {},
+          background: rest,
+          hoverBackground: hover,
+          activeBackground: pressed,
+          pressedScale: 0.9,
+          child: const SizedBox(width: 60, height: 60),
+        ),
+      );
+      final press = await tester.startGesture(
+        tester.getCenter(find.byType(OiTappable)),
+      );
+      await tester.pump();
+      expect(_fillOf(tester), pressed);
+      expect(_scaleOf(tester), 0.9);
+
+      await press.up();
+      await tester.pump();
+      expect(_fillOf(tester), rest);
+      expect(_scaleOf(tester), 1);
+    });
+
+    testWidgets('stateOverlay: false paints no wash on hover', (tester) async {
+      await tester.pumpObers(
+        OiTappable(
+          onTap: () {},
+          stateOverlay: false,
+          child: const SizedBox(width: 60, height: 60),
+        ),
+      );
+      final mouse = await tester.createGesture(kind: PointerDeviceKind.mouse);
+      await mouse.addPointer(location: Offset.zero);
+      addTearDown(mouse.removePointer);
+      await mouse.moveTo(tester.getCenter(find.byType(OiTappable)));
+      await tester.pump();
+      final overlay = tester
+          .widgetList<AnimatedOpacity>(find.byType(AnimatedOpacity))
+          .singleWhere((o) => o.child is ColoredBox);
+      expect(overlay.opacity, 0);
+    });
+
+    testWidgets('a disabled tappable stays in its resting colour', (
+      tester,
+    ) async {
+      await tester.pumpObers(
+        const OiTappable(
+          enabled: false,
+          background: rest,
+          hoverBackground: hover,
+          child: SizedBox(width: 60, height: 60),
+        ),
+      );
+      final mouse = await tester.createGesture(kind: PointerDeviceKind.mouse);
+      await mouse.addPointer(location: Offset.zero);
+      addTearDown(mouse.removePointer);
+      await mouse.moveTo(tester.getCenter(find.byType(OiTappable)));
+      await tester.pump();
+      expect(_fillOf(tester), rest);
+    });
+
+    testWidgets('the child keeps its state across hover and press', (
+      tester,
+    ) async {
+      final key = GlobalKey<_CounterState>();
+      await tester.pumpObers(
+        OiTappable(
+          onTap: () {},
+          background: rest,
+          hoverBackground: hover,
+          pressedScale: 0.96,
+          child: _Counter(key: key),
+        ),
+      );
+      key.currentState!.bump();
+      final press = await tester.startGesture(
+        tester.getCenter(find.byType(OiTappable)),
+      );
+      await tester.pump();
+      await press.up();
+      await tester.pump();
+      expect(key.currentState!.count, 1);
+    });
+  });
+
+  // ── 23. Focus ring follows the outline ─────────────────────────────────────
+
+  group('focus ring outline', () {
+    Widget themed(OiFocusRingStyle ring, Widget child) => Builder(
+      builder: (context) => OiTheme(
+        data: OiTheme.of(
+          context,
+        ).copyWith(effects: context.effects.copyWith(focusRing: ring)),
+        child: child,
+      ),
+    );
+
+    BoxDecoration ringOf(WidgetTester tester) =>
+        tester
+                .widgetList<DecoratedBox>(find.byType(DecoratedBox))
+                .firstWhere(
+                  (b) => b.position == DecorationPosition.foreground,
+                )
+                .decoration
+            as BoxDecoration;
+
+    testWidgets('follows clipBorderRadius on the edge at offset 0', (
+      tester,
+    ) async {
+      await tester.pumpObers(
+        themed(
+          const OiFocusRingStyle(color: Color(0xFF17171B)),
+          OiTappable(
+            onTap: () {},
+            clipBorderRadius: BorderRadius.circular(18),
+            child: const SizedBox(width: 60, height: 60),
+          ),
+        ),
+      );
+      await _focusWithKeyboard(tester);
+      expect(ringOf(tester).borderRadius, BorderRadius.circular(18));
+      final ringBox = tester.getRect(
+        find.byWidgetPredicate(
+          (w) =>
+              w is DecoratedBox && w.position == DecorationPosition.foreground,
+        ),
+      );
+      expect(ringBox, tester.getRect(find.byType(SizedBox).last));
+    });
+
+    testWidgets('sits offset + width outside the element', (tester) async {
+      await tester.pumpObers(
+        themed(
+          const OiFocusRingStyle(color: Color(0xFF17171B), offset: 2),
+          OiTappable(
+            onTap: () {},
+            clipBorderRadius: BorderRadius.circular(18),
+            child: const SizedBox(width: 60, height: 60),
+          ),
+        ),
+      );
+      await _focusWithKeyboard(tester);
+      expect(ringOf(tester).borderRadius, BorderRadius.circular(22));
+      final ringBox = tester.getRect(
+        find.byWidgetPredicate(
+          (w) =>
+              w is DecoratedBox && w.position == DecorationPosition.foreground,
+        ),
+      );
+      final element = tester.getRect(find.byType(SizedBox).last);
+      expect(ringBox, element.inflate(4));
+    });
+  });
+  group('state layer and lift', () {
+    const rest = Color(0xFFF4F2EE);
+    const wash = Color(0x0F17171B);
+
+    Future<TestGesture> hover(WidgetTester tester) async {
+      final mouse = await tester.createGesture(kind: PointerDeviceKind.mouse);
+      await mouse.addPointer(location: Offset.zero);
+      addTearDown(mouse.removePointer);
+      await mouse.moveTo(tester.getCenter(find.byType(OiTappable)));
+      await tester.pumpAndSettle();
+      return mouse;
+    }
+
+    Widget themed(Widget child, {bool behind = true}) => Builder(
+      builder: (context) {
+        final theme = OiTheme.of(context);
+        return OiTheme(
+          data: theme.copyWith(
+            effects: theme.effects.copyWith(
+              hover: const OiInteractiveStyle(
+                backgroundOverlay: wash,
+                halo: OiHaloStyle.none,
+              ),
+              stateLayerBehindContent: behind,
+            ),
+          ),
+          child: child,
+        );
+      },
+    );
+
+    /// The colours of the decorated boxes from the outside in.
+    List<Color?> colours(WidgetTester tester) => [
+      for (final box in tester.widgetList<DecoratedBox>(
+        find.descendant(
+          of: find.byType(OiTappable),
+          matching: find.byType(DecoratedBox),
+        ),
+      ))
+        if (box.decoration is BoxDecoration)
+          (box.decoration as BoxDecoration).color,
+    ];
+
+    testWidgets('paints the wash under the child when the theme says so', (
+      tester,
+    ) async {
+      await tester.pumpObers(
+        themed(
+          OiTappable(
+            onTap: () {},
+            background: rest,
+            child: const SizedBox(width: 60, height: 60),
+          ),
+        ),
+      );
+      await hover(tester);
+
+      expect(colours(tester), contains(wash));
+      final over = tester
+          .widgetList<AnimatedOpacity>(find.byType(AnimatedOpacity))
+          .singleWhere((o) => o.child is ColoredBox);
+      expect(over.opacity, 0, reason: 'nothing is painted over the child');
+    });
+
+    testWidgets('paints the wash over the child by default', (tester) async {
+      await tester.pumpObers(
+        themed(
+          OiTappable(
+            onTap: () {},
+            background: rest,
+            child: const SizedBox(width: 60, height: 60),
+          ),
+          behind: false,
+        ),
+      );
+      await hover(tester);
+
+      final over = tester
+          .widgetList<AnimatedOpacity>(find.byType(AnimatedOpacity))
+          .singleWhere((o) => o.child is ColoredBox);
+      expect(over.opacity, 1);
+      expect(colours(tester), isNot(contains(wash)));
+    });
+
+    testWidgets('a surface can bring its own wash', (tester) async {
+      const light = Color(0x24FFFFFF);
+      await tester.pumpObers(
+        themed(
+          OiTappable(
+            onTap: () {},
+            background: const Color(0xFF17171B),
+            overlayColor: light,
+            child: const SizedBox(width: 60, height: 60),
+          ),
+        ),
+      );
+      expect(colours(tester), isNot(contains(light)));
+
+      await hover(tester);
+
+      expect(colours(tester), contains(light));
+    });
+
+    testWidgets('lifts, rises and grows under the pointer', (tester) async {
+      const shadow = BoxShadow(
+        color: Color(0x1A17171B),
+        offset: Offset(0, 12),
+        blurRadius: 28,
+      );
+      await tester.pumpObers(
+        Center(
+          child: OiTappable(
+            onTap: () {},
+            hoverShadows: const [shadow],
+            hoverOffset: const Offset(0, -2),
+            hoverScale: 1.05,
+            child: const SizedBox(width: 60, height: 60),
+          ),
+        ),
+      );
+      List<BoxShadow> shadows() => [
+        for (final box in tester.widgetList<DecoratedBox>(
+          find.descendant(
+            of: find.byType(OiTappable),
+            matching: find.byType(DecoratedBox),
+          ),
+        ))
+          ...?(box.decoration as BoxDecoration).boxShadow,
+      ];
+      final atRest = tester.getRect(find.byType(SizedBox).last);
+      expect(shadows().every((s) => s.color.a == 0), isTrue);
+
+      final mouse = await hover(tester);
+
+      expect(shadows(), contains(shadow));
+      expect(_scaleOf(tester), 1.05);
+      expect(
+        tester.getCenter(find.byType(SizedBox).last).dy,
+        closeTo(atRest.center.dy - 2, 0.01),
+      );
+
+      await mouse.moveTo(const Offset(-10, -10));
+      await tester.pumpAndSettle();
+      expect(shadows().every((s) => s.color.a == 0), isTrue);
+      expect(_scaleOf(tester), 1);
+    });
+
+    testWidgets('a press beats the hover scale', (tester) async {
+      await tester.pumpObers(
+        Center(
+          child: OiTappable(
+            onTap: () {},
+            hoverScale: 1.05,
+            pressedScale: 0.96,
+            child: const SizedBox(width: 60, height: 60),
+          ),
+        ),
+      );
+      final mouse = await hover(tester);
+      await mouse.down(tester.getCenter(find.byType(OiTappable)));
+      await tester.pump();
+
+      expect(_scaleOf(tester), 0.96);
+      await mouse.up();
+    });
+
+    testWidgets("a disabled widget takes the theme's disabled opacity", (
+      tester,
+    ) async {
+      await tester.pumpObers(
+        Builder(
+          builder: (context) {
+            final theme = OiTheme.of(context);
+            return OiTheme(
+              data: theme.copyWith(
+                effects: theme.effects.copyWith(
+                  disabled: const OiInteractiveStyle(
+                    backgroundOverlay: Color(0x00000000),
+                    halo: OiHaloStyle.none,
+                    opacity: 0.45,
+                  ),
+                ),
+              ),
+              child: const OiTappable(
+                enabled: false,
+                child: SizedBox(width: 60, height: 60),
+              ),
+            );
+          },
+        ),
+      );
+
+      final faded = tester.widgetList<Opacity>(
+        find.descendant(
+          of: find.byType(OiTappable),
+          matching: find.byType(Opacity),
+        ),
+      );
+      expect(faded.map((o) => o.opacity), contains(0.45));
+    });
+  });
+}
+
+class _Counter extends StatefulWidget {
+  const _Counter({super.key});
+
+  @override
+  State<_Counter> createState() => _CounterState();
+}
+
+class _CounterState extends State<_Counter> {
+  int count = 0;
+
+  void bump() => setState(() => count++);
+
+  @override
+  Widget build(BuildContext context) =>
+      SizedBox(width: 60, height: 60, child: Text('$count'));
 }

@@ -225,17 +225,39 @@ class _OiProgressState extends State<OiProgress>
   @override
   void didChangeDependencies() {
     super.didChangeDependencies();
-    _controller.duration =
+    _syncPeriod();
+  }
+
+  /// One sweep of the indeterminate animation: the theme's spinner period
+  /// for a circle, 1200 ms otherwise, nothing with reduced motion.
+  void _syncPeriod() {
+    final reduced =
         context.animations.reducedMotion ||
-            MediaQuery.disableAnimationsOf(context)
+        MediaQuery.disableAnimationsOf(context);
+    final spinner = widget.style == OiProgressStyle.circular
+        ? context.components.progress?.spinnerPeriod
+        : null;
+    final period = reduced
         ? Duration.zero
-        : const Duration(milliseconds: 1200);
+        : spinner ?? const Duration(milliseconds: 1200);
+    if (_controller.duration == period) return;
+    _controller.duration = period;
+    // A running repeat keeps its old period until it is restarted; with
+    // reduced motion the indicator holds still.
+    if (period == Duration.zero) {
+      _controller.stop();
+    } else if (_controller.isAnimating) {
+      unawaited(_controller.repeat());
+    }
   }
 
   @override
   void didUpdateWidget(OiProgress oldWidget) {
     super.didUpdateWidget(oldWidget);
-    if (widget.indeterminate && !_controller.isAnimating) {
+    if (oldWidget.style != widget.style) _syncPeriod();
+    if (widget.indeterminate &&
+        !_controller.isAnimating &&
+        _controller.duration != Duration.zero) {
       unawaited(_controller.repeat());
     } else if (!widget.indeterminate && _controller.isAnimating) {
       _controller.stop();
@@ -269,7 +291,6 @@ class _OiProgressState extends State<OiProgress>
                 indeterminate: widget.indeterminate,
                 color: effectiveColor,
                 trackColor: trackColor,
-                strokeWidth: height,
               ),
             );
           },
@@ -277,6 +298,7 @@ class _OiProgressState extends State<OiProgress>
 
       case OiProgressStyle.circular:
         final diameter = widget.size ?? 48;
+        final spinner = context.components.progress;
         indicator = AnimatedBuilder(
           animation: _controller,
           builder: (ctx, _) {
@@ -286,8 +308,15 @@ class _OiProgressState extends State<OiProgress>
                 value: widget.indeterminate ? _controller.value : widget.value,
                 indeterminate: widget.indeterminate,
                 color: effectiveColor,
-                trackColor: trackColor,
+                trackColor:
+                    widget.indeterminate && spinner?.spinnerTrack == false
+                    ? null
+                    : trackColor,
                 strokeWidth: widget.strokeWidth,
+                sweep: spinner?.spinnerSweep ?? 0.6,
+                cap: widget.indeterminate
+                    ? spinner?.spinnerCap ?? StrokeCap.round
+                    : StrokeCap.round,
               ),
             );
           },
@@ -343,7 +372,6 @@ class _OiProgressState extends State<OiProgress>
             indeterminate: false,
             color: effectiveColor,
             trackColor: trackColor,
-            strokeWidth: height,
           ),
         );
 
@@ -433,43 +461,40 @@ class _LinearProgressPainter extends CustomPainter {
     required this.indeterminate,
     required this.color,
     required this.trackColor,
-    required this.strokeWidth,
   });
 
   final double value;
   final bool indeterminate;
   final Color color;
   final Color trackColor;
-  final double strokeWidth;
 
   @override
   void paint(Canvas canvas, Size size) {
-    final trackPaint = Paint()
-      ..color = trackColor
-      ..strokeWidth = strokeWidth
-      ..strokeCap = StrokeCap.round
-      ..style = PaintingStyle.stroke;
+    // The bar is a pill exactly the size of its box, and the fill a pill
+    // inside it. Drawn as lines with round caps both would stick out half
+    // their thickness past each end — so 64% would read as 64% plus a cap.
+    final radius = Radius.circular(size.height / 2);
+    final track = RRect.fromRectAndRadius(Offset.zero & size, radius);
+    canvas
+      ..drawRRect(track, Paint()..color = trackColor)
+      ..save()
+      ..clipRRect(track);
 
-    final fillPaint = Paint()
-      ..color = color
-      ..strokeWidth = strokeWidth
-      ..strokeCap = StrokeCap.round
-      ..style = PaintingStyle.stroke;
-
-    final y = size.height / 2;
-    canvas.drawLine(Offset(0, y), Offset(size.width, y), trackPaint);
-
-    if (indeterminate) {
-      // Sweep a section across the track.
-      final start = size.width * ((value - 0.3).clamp(0.0, 1.0));
-      final end = size.width * (value.clamp(0.0, 1.0));
-      canvas.drawLine(Offset(start, y), Offset(end, y), fillPaint);
-    } else {
-      final end = size.width * value.clamp(0.0, 1.0);
-      if (end > 0) {
-        canvas.drawLine(Offset(0, y), Offset(end, y), fillPaint);
-      }
+    final end = size.width * value.clamp(0.0, 1.0);
+    // Indeterminate: a section sweeping across the track.
+    final start = indeterminate
+        ? size.width * (value - 0.3).clamp(0.0, 1.0)
+        : 0.0;
+    if (end > start) {
+      canvas.drawRRect(
+        RRect.fromRectAndRadius(
+          Rect.fromLTRB(start, 0, end, size.height),
+          radius,
+        ),
+        Paint()..color = color,
+      );
     }
+    canvas.restore();
   }
 
   @override
@@ -487,13 +512,23 @@ class _CircularProgressPainter extends CustomPainter {
     required this.color,
     required this.trackColor,
     required this.strokeWidth,
+    required this.sweep,
+    required this.cap,
   });
 
   final double value;
   final bool indeterminate;
   final Color color;
-  final Color trackColor;
+
+  /// The ring under the arc; null draws none.
+  final Color? trackColor;
   final double strokeWidth;
+
+  /// The indeterminate arc's length, as a share of a full turn.
+  final double sweep;
+
+  /// The arc's ends.
+  final StrokeCap cap;
 
   @override
   void paint(Canvas canvas, Size size) {
@@ -501,26 +536,33 @@ class _CircularProgressPainter extends CustomPainter {
     final radius = (math.min(size.width, size.height) - strokeWidth) / 2;
     const startAngle = -math.pi / 2;
 
-    final trackPaint = Paint()
-      ..color = trackColor
-      ..strokeWidth = strokeWidth
-      ..style = PaintingStyle.stroke
-      ..strokeCap = StrokeCap.round;
-
     final fillPaint = Paint()
       ..color = color
       ..strokeWidth = strokeWidth
       ..style = PaintingStyle.stroke
-      ..strokeCap = StrokeCap.round;
+      ..strokeCap = cap;
 
-    canvas.drawCircle(center, radius, trackPaint);
+    final track = trackColor;
+    if (track != null) {
+      canvas.drawCircle(
+        center,
+        radius,
+        Paint()
+          ..color = track
+          ..strokeWidth = strokeWidth
+          ..style = PaintingStyle.stroke,
+      );
+    }
 
     final sweepAngle = indeterminate
-        ? math.pi * 1.2
+        ? math.pi * 2 * sweep
         : math.pi * 2 * value.clamp(0.0, 1.0);
 
+    // At rest an indeterminate arc leaves its gap facing right, as a CSS
+    // border spinner with a transparent right border does, so a still frame
+    // (reduced motion) looks the same as on the web.
     final arcStart = indeterminate
-        ? startAngle + math.pi * 2 * value
+        ? math.pi * (1 - sweep) + math.pi * 2 * value
         : startAngle;
 
     canvas.drawArc(
@@ -537,5 +579,8 @@ class _CircularProgressPainter extends CustomPainter {
       old.value != value ||
       old.color != color ||
       old.trackColor != trackColor ||
+      old.strokeWidth != strokeWidth ||
+      old.sweep != sweep ||
+      old.cap != cap ||
       old.indeterminate != indeterminate;
 }

@@ -6,9 +6,13 @@ class _MenuPanel extends StatefulWidget {
     required this.onClose,
     this.onCloseSubMenu,
     this.subMenu = false,
+    this.minWidth,
   });
 
   final List<OiMenuItem> items;
+
+  /// Overrides the theme's minimum width (a select matching its field).
+  final double? minWidth;
   final VoidCallback onClose;
   final VoidCallback? onCloseSubMenu;
   final bool subMenu;
@@ -44,14 +48,18 @@ class _MenuPanelState extends State<_MenuPanel> with _MenuPanelKeyboardMixin {
 
     final maxH =
         themeData?.maxHeight ?? (MediaQuery.sizeOf(context).height - 16);
+    final minW = widget.minWidth ?? themeData?.minWidth ?? 180;
 
-    return KeyboardListener(
+    // A Focus, not a KeyboardListener: the menu must consume the keys it acts
+    // on, or the app's arrow-key focus traversal moves focus out of it.
+    return Focus(
       focusNode: _focusNode,
-      onKeyEvent: _handleKey,
+      onKeyEvent: (_, event) =>
+          _handleKey(event) ? KeyEventResult.handled : KeyEventResult.ignored,
       child: Container(
         constraints: BoxConstraints(
-          minWidth: themeData?.minWidth ?? 180,
-          maxWidth: themeData?.maxWidth ?? 280,
+          minWidth: minW,
+          maxWidth: math.max(minW, themeData?.maxWidth ?? 280),
           maxHeight: maxH,
         ),
         decoration: BoxDecoration(
@@ -73,6 +81,7 @@ class _MenuPanelState extends State<_MenuPanel> with _MenuPanelKeyboardMixin {
                   _MenuItemRow(
                     item: widget.items[i],
                     focused: _focusedIndex == i,
+                    revealWhenFocused: _focusFromKeyboard,
                     keyboardSubMenuOpen: _keyboardSubMenuIndex == i,
                     onClose: widget.onClose,
                     onHoverIndex: () => _onHoverRow(i),

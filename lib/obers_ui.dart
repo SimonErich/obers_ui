@@ -369,6 +369,7 @@ export 'src/modules/oi_subscription_manager.dart';
 // ── Primitives: Animation ────────────────────────────────────────────────────
 
 export 'src/primitives/animation/oi_animated_list.dart';
+export 'src/primitives/animation/oi_appear.dart';
 export 'src/primitives/animation/oi_morph.dart';
 export 'src/primitives/animation/oi_pulse.dart';
 export 'src/primitives/animation/oi_shimmer.dart';
@@ -399,6 +400,7 @@ export 'src/primitives/gesture/oi_pinch_zoom.dart';
 export 'src/primitives/gesture/oi_swipeable.dart';
 // ── Primitives: Input ────────────────────────────────────────────────────────
 
+export 'src/primitives/input/oi_field_frame.dart';
 export 'src/primitives/input/oi_raw_input.dart';
 export 'src/primitives/interaction/oi_focus_trap.dart';
 export 'src/primitives/interaction/oi_tappable.dart';

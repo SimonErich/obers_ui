@@ -8,6 +8,7 @@ class _MenuItemRow extends StatefulWidget {
     required this.onClose,
     required this.onHoverIndex,
     required this.onCloseKeyboardSubMenu,
+    this.revealWhenFocused = false,
   });
 
   final OiMenuItem item;
@@ -16,6 +17,9 @@ class _MenuItemRow extends StatefulWidget {
   final VoidCallback onClose;
   final VoidCallback onHoverIndex;
   final VoidCallback onCloseKeyboardSubMenu;
+
+  /// Whether gaining focus scrolls this row into view (keyboard moves only).
+  final bool revealWhenFocused;
 
   @override
   State<_MenuItemRow> createState() => _MenuItemRowState();
