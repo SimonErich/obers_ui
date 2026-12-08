@@ -1,7 +1,5 @@
 // Tests do not require documentation comments.
 
-import 'dart:async';
-
 import 'package:flutter/widgets.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:obers_ui/src/primitives/overlay/oi_floating.dart';
@@ -31,6 +29,31 @@ void main() {
     // When visible=false (default), the floating text should not appear.
     expect(find.text('floating'), findsNothing);
   });
+
+  testWidgets(
+    'hidden floating content has no fullscreen accessibility surface',
+    (tester) async {
+      final semantics = tester.ensureSemantics();
+      try {
+        await tester.pumpObers(
+          const OiFloating(
+            anchor: Text('Anchor'),
+            child: Text('Hidden tooltip'),
+          ),
+        );
+        await tester.pumpAndSettle();
+        final overlayNodes = tester.allRenderObjects
+            .map((object) => object.debugSemantics)
+            .where(
+              (node) =>
+                  node?.getSemanticsData().traversalChildIdentifier != null,
+            );
+        expect(overlayNodes, isEmpty);
+      } finally {
+        semantics.dispose();
+      }
+    },
+  );
 
   // ── 3. visible=true shows child ────────────────────────────────────────────
 
@@ -324,12 +347,10 @@ void main() {
 
       // Cover the route with an opaque page, so the overlay stops laying
       // out its content, then resize the overlay.
-      final navigator = Navigator.of(anchorKey.currentContext!);
-      unawaited(
-        navigator.push(
+      final navigator = Navigator.of(anchorKey.currentContext!)
+        ..push(
           PageRouteBuilder<void>(pageBuilder: (_, _, _) => const SizedBox()),
-        ),
-      );
+        );
       await tester.pumpAndSettle();
       tester.view.physicalSize = const Size(1000, 700);
       addTearDown(tester.view.resetPhysicalSize);
@@ -337,12 +358,10 @@ void main() {
 
       // Any animation runs frames; before the fix each one asserted
       // `size == theater.size` in the overlay's layout builder.
-      unawaited(
-        navigator.push(
-          PageRouteBuilder<void>(
-            opaque: false,
-            pageBuilder: (_, _, _) => const SizedBox(),
-          ),
+      navigator.push(
+        PageRouteBuilder<void>(
+          opaque: false,
+          pageBuilder: (_, _, _) => const SizedBox(),
         ),
       );
       await tester.pumpAndSettle();

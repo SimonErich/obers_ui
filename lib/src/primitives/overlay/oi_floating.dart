@@ -169,14 +169,12 @@ class OiFloating extends StatefulWidget {
 class _OiFloatingState extends State<OiFloating> {
   final OverlayPortalController _portalController = OverlayPortalController();
   ScrollPosition? _scrollPosition;
+  bool _visibilityScheduled = false;
 
   @override
   void initState() {
     super.initState();
-    // Always show the portal — visibility is controlled in build() by the
-    // overlay child builder. This avoids calling show()/hide() during build
-    // phases, which asserts.
-    _portalController.show();
+    if (widget.visible) _portalController.show();
   }
 
   @override
@@ -188,10 +186,27 @@ class _OiFloatingState extends State<OiFloating> {
   @override
   void didUpdateWidget(OiFloating oldWidget) {
     super.didUpdateWidget(oldWidget);
+    if (widget.visible != oldWidget.visible) _scheduleVisibility();
     if (widget.visible != oldWidget.visible ||
         widget.onDismiss != oldWidget.onDismiss) {
       _updateScrollListener();
     }
+  }
+
+  void _scheduleVisibility() {
+    if (_visibilityScheduled) return;
+    _visibilityScheduled = true;
+    // A widget update can happen while its enclosing overlay is building.
+    // Synchronize after that frame, using the latest requested visibility.
+    WidgetsBinding.instance.addPostFrameCallback((_) {
+      _visibilityScheduled = false;
+      if (!mounted || _portalController.isShowing == widget.visible) return;
+      if (widget.visible) {
+        _portalController.show();
+      } else {
+        _portalController.hide();
+      }
+    });
   }
 
   void _updateScrollListener() {
@@ -238,6 +253,9 @@ class _OiFloatingState extends State<OiFloating> {
   }
 
   Widget _buildOverlayChild(BuildContext context, OverlayChildLayoutInfo info) {
+    // A closing portal may build once before its post-frame hide completes.
+    if (!widget.visible) return const SizedBox.shrink();
+
     Widget content;
 
     if (_useBottomSheet) {
@@ -286,9 +304,6 @@ class _OiFloatingState extends State<OiFloating> {
     return content;
   }
 
-  static Widget _buildHiddenOverlayChild(BuildContext context) =>
-      const SizedBox.shrink();
-
   @override
   void dispose() {
     _scrollPosition?.removeListener(_onAncestorScroll);
@@ -298,20 +313,6 @@ class _OiFloatingState extends State<OiFloating> {
 
   @override
   Widget build(BuildContext context) {
-    // While hidden, the overlay child is an empty box, not a layout builder.
-    // Flutter lays out a layout builder again on every frame and asserts it
-    // still has the overlay's size. When this widget sits on a route covered
-    // by an opaque one, the overlay no longer lays that child out, so after
-    // a resize the sizes differ and every animation frame throws. Both
-    // constructors build the same OverlayPortal, so the anchor keeps its
-    // state when visible changes.
-    if (!widget.visible) {
-      return OverlayPortal(
-        controller: _portalController,
-        overlayChildBuilder: _buildHiddenOverlayChild,
-        child: widget.anchor,
-      );
-    }
     return OverlayPortal.overlayChildLayoutBuilder(
       controller: _portalController,
       overlayChildBuilder: _buildOverlayChild,

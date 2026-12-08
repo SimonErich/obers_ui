@@ -81,8 +81,9 @@ void main() {
 
 /// Classes that are deliberately compared by identity.
 ///
-/// Widgets, inherited widgets and their states are not theme data.
-const _identityClasses = <String>{};
+/// Widgets, inherited widgets and their states are not theme data, and nor is
+/// a `BoxPainter`, which only paints one decoration.
+const _identityClasses = <String>{'_OiSurfacePainter'};
 
 class _Field {
   _Field(this.type, this.name);
