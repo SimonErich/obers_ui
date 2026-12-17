@@ -1,4 +1,5 @@
 import 'dart:async';
+import 'dart:ui' as ui show BoxWidthStyle;
 
 import 'package:flutter/gestures.dart';
 import 'package:flutter/scheduler.dart';
@@ -47,6 +48,7 @@ class OiRawInput extends StatefulWidget {
     this.scrollController,
     this.selectionControls,
     this.contextMenuBuilder = buildOiSelectionToolbar,
+    this.selectionWidthStyle,
     super.key,
   });
 
@@ -114,6 +116,15 @@ class OiRawInput extends StatefulWidget {
 
   /// The width of the cursor in logical pixels.
   final double cursorWidth;
+
+  /// How wide the selection highlight is drawn on each line.
+  ///
+  /// [ui.BoxWidthStyle.tight] covers only the selected text.
+  /// [ui.BoxWidthStyle.max] pads every line of the selection to the widest
+  /// line, so a selection that ends at a line's end reaches out to the
+  /// widest line even when no line break is selected. Defaults to
+  /// [EditableText]'s platform default, which is `max` outside the web.
+  final ui.BoxWidthStyle? selectionWidthStyle;
 
   /// The height of the cursor in logical pixels. Defaults to the line height.
   final double? cursorHeight;
@@ -344,6 +355,7 @@ class _OiRawInputState extends State<OiRawInput>
       contextMenuBuilder: widget.contextMenuBuilder,
       // Required: renderedCursorColor drives the actual cursor painting.
       selectionColor: effectiveCursorColor.withValues(alpha: 0.3),
+      selectionWidthStyle: widget.selectionWidthStyle,
     );
 
     final interactiveEditable = _selectionGestures.buildGestureDetector(
