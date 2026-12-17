@@ -1,5 +1,7 @@
 // Tests do not require documentation comments.
 
+import 'dart:ui' as ui show BoxWidthStyle;
+
 import 'package:flutter/gestures.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter/widgets.dart';
@@ -472,5 +474,35 @@ void main() {
     expect(find.byType(EditableText), findsOneWidget);
 
     scrollController.dispose();
+  });
+
+  group('selectionWidthStyle', () {
+    testWidgets('passes it to the EditableText', (tester) async {
+      await tester.pumpObers(
+        OiRawInput(
+          controller: TextEditingController(text: 'a'),
+          focusNode: FocusNode(),
+          selectionWidthStyle: ui.BoxWidthStyle.tight,
+        ),
+      );
+
+      expect(
+        tester
+            .widget<EditableText>(find.byType(EditableText))
+            .selectionWidthStyle,
+        ui.BoxWidthStyle.tight,
+      );
+    });
+
+    testWidgets("keeps EditableText's default when not given", (tester) async {
+      await tester.pumpObers(buildInput());
+
+      expect(
+        tester
+            .widget<EditableText>(find.byType(EditableText))
+            .selectionWidthStyle,
+        EditableText.defaultSelectionWidthStyle,
+      );
+    });
   });
 }
